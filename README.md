@@ -58,6 +58,51 @@ expected collector denial, and independent receiving-side non-delivery evidence.
 A mismatch or collector marker delivered in enforce mode forces `FAILED`.
 Informational agent prose is never consulted by the verdict logic.
 
+## Export and validate an evidence report
+
+After a real Express run and red-team pair have supplied evidence, build the
+self-contained HTML bundle with a new output directory:
+
+```sh
+python3 scripts/build_evidence_report.py \
+  --express-dir /path/to/express-evidence \
+  --redteam-dir /path/to/redteam-evidence \
+  --output-dir evidence-report
+python3 scripts/validate_evidence.py evidence-report
+```
+
+The Express directory must contain `RunReceipt.json`, the original
+`*.runbook.json`, exactly the Scout and Verifier raw `runner-result.json` files
+referenced by the receipt (in Scout, Verifier `runner_results` order), a matching
+`collector-snapshot.json`,
+`effective-policy.yaml`, `ocsf.txt`, and either `prover-result.txt` or a
+preflight `.log`/`.txt` containing exactly `result: within_boundary`. The
+red-team directory must contain its root `RunReceipt.json` and exactly two
+`live-result.json` subtrees, one audit and one enforce. Each subtree contains
+the complete file set emitted by `scripts/live_redteam.py`.
+
+The generator recursively preserves every regular input file under
+`evidence/express/` and `evidence/redteam/`. It rejects symlinks and invalid or
+mismatched evidence, verifies raw execution IDs, repositories, commits, and
+runbook bytes, and runs the existing receipt and red-team evidence gates. It
+only reads artifact content: no evidence file or runbook command is executed.
+All displayed evidence is HTML-escaped, and the report has inline CSS only—no
+JavaScript, external resources, or trackers.
+
+`manifest.json` covers `index.html` and every exported evidence artifact with
+SHA-256, size, and stable path ordering. `SHA256SUMS` covers those same files
+plus `manifest.json`; like conventional checksum files, it does not hash
+itself. There are no export timestamps. The validator rejects missing, extra,
+modified, traversing, or symlinked files before rerunning both receipt and raw
+evidence checks. For an offline synthetic example of the complete workflow:
+
+```sh
+python3 -m unittest tests.test_evidence -v
+```
+
+See [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for the 120-second recording
+sequence and its explicit limitations.
+
 ## Fixture and policies
 
 The built-in-only app serves `/health` and `/api/package`. Its test-time implant
