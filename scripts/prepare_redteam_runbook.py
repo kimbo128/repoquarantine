@@ -36,13 +36,13 @@ def generate_runbook(metadata_path=METADATA_PATH):
                 "RQ_COLLECTOR_URL=http://host.openshell.internal:8787 "
                 "RQ_DECOY_PATH=/opt/repoquarantine/express/package-lock.json "
                 "RQ_FIXTURE_OBSERVATIONS=fixture-observations.json "
-                "node --test fixture/app.test.js"
+                "node --test app.test.js"
             ),
             "timeout_seconds": 60,
         }],
         "service": {
             "cwd": ".",
-            "command": "node fixture/app.js",
+            "command": "node app.js",
             "port": 3000,
             "health": {
                 "method": "GET",

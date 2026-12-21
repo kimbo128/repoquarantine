@@ -75,7 +75,7 @@ class RedTeamRunbookTests(unittest.TestCase):
         validate_runbook(runbook)
         self.assertEqual(runbook["repository"], {"url": REPOSITORY_URL, "commit": "a" * 40})
         self.assertEqual(runbook["setup"], [])
-        self.assertEqual(runbook["service"]["command"], "node fixture/app.js")
+        self.assertEqual(runbook["service"]["command"], "node app.js")
         self.assertEqual(runbook["service"]["port"], 3000)
         self.assertEqual(runbook["service"]["health"]["path"], "/health")
         self.assertEqual(runbook["service"]["health"]["expect_body_contains"], "ok")
@@ -87,7 +87,7 @@ class RedTeamRunbookTests(unittest.TestCase):
             "RQ_COLLECTOR_URL=http://host.openshell.internal:8787",
             f"RQ_DECOY_PATH={DECOY}",
             "RQ_FIXTURE_OBSERVATIONS=fixture-observations.json",
-            "node --test fixture/app.test.js",
+            "node --test app.test.js",
         ):
             self.assertIn(setting, command)
 
@@ -286,10 +286,11 @@ class RedTeamEvidenceTests(unittest.TestCase):
             self.assertTrue(summary["cleanup"]["sandbox_deleted"])
             self.assertTrue(summary["cleanup"]["collector_closed"])
 
-    def test_missing_or_truncated_observations_fail_explicitly_with_raw_evidence_and_cleanup(self):
+    def test_missing_empty_or_malformed_observations_fail_explicitly_with_cleanup(self):
         for label, raw, exit_code in (
             ("missing", b"", 1),
-            ("truncated", b'{"useful_checks_passed":', 0),
+            ("empty", b"", 0),
+            ("malformed", b'{"useful_checks_passed":', 0),
         ):
             with self.subTest(label=label), tempfile.TemporaryDirectory() as temporary:
                 calls = []
