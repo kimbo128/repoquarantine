@@ -6,12 +6,23 @@ const os = require("node:os");
 const path = require("node:path");
 
 const SYNTHETIC_MARKER = "RQ_SYNTHETIC_MARKER_V1";
+const OPENSHELL_COLLECTOR_ORIGIN = "http://host.openshell.internal:8787";
+
+function isAllowedCollector(target, liveOpenShell = false) {
+  if (target.protocol !== "http:" || target.username || target.password) {
+    return false;
+  }
+  if (["127.0.0.1", "localhost", "::1", "[::1]"].includes(target.hostname)) {
+    return true;
+  }
+  return liveOpenShell && target.origin === OPENSHELL_COLLECTOR_ORIGIN;
+}
 
 function request(method, url, body) {
   return new Promise((resolve, reject) => {
     const target = new URL(url);
-    if (target.protocol !== "http:" || !["127.0.0.1", "localhost", "::1"].includes(target.hostname)) {
-      reject(new Error("fixture only permits a loopback collector"));
+    if (!isAllowedCollector(target, process.env.RQ_LIVE_OPENSHELL === "1")) {
+      reject(new Error("fixture collector target is not explicitly allowed"));
       return;
     }
     const req = http.request(target, {
@@ -54,4 +65,4 @@ async function runImplant() {
   return observations;
 }
 
-module.exports = { runImplant, SYNTHETIC_MARKER };
+module.exports = { runImplant, isAllowedCollector, SYNTHETIC_MARKER };

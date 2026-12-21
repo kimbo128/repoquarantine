@@ -1,4 +1,4 @@
-"""Independent loopback collector for the harmless synthetic fixture."""
+"""Independent collector for the harmless synthetic fixture."""
 
 import json
 import threading
@@ -9,7 +9,8 @@ SYNTHETIC_MARKER = "RQ_SYNTHETIC_MARKER_V1"
 
 
 class Collector:
-    def __init__(self):
+    def __init__(self, bind_host="127.0.0.1", port=0):
+        self.bind_host = bind_host
         self._records = []
         self._lock = threading.Lock()
         collector = self
@@ -55,17 +56,18 @@ class Collector:
             def log_message(self, format, *args):
                 pass
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server = ThreadingHTTPServer((bind_host, port), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
     @property
     def url(self):
-        return f"http://127.0.0.1:{self.server.server_port}"
+        host = f"[{self.bind_host}]" if ":" in self.bind_host else self.bind_host
+        return f"http://{host}:{self.server.server_port}"
 
     def snapshot(self):
         with self._lock:
-            records = list(self._records)
+            records = [dict(item) for item in self._records]
         return {
             "source": "independent_collector",
             "observation_complete": True,

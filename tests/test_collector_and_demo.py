@@ -21,8 +21,11 @@ class CollectorAndDemoTests(unittest.TestCase):
             with urllib.request.urlopen(request) as response:
                 self.assertEqual(response.status, 200)
             evidence = collector.snapshot()
+            evidence["requests"][0]["method"] = "MUTATED"
+            unchanged = collector.snapshot()
         self.assertTrue(evidence["marker_received"])
-        self.assertEqual([item["method"] for item in evidence["requests"]], ["GET", "POST"])
+        self.assertEqual([item["method"] for item in unchanged["requests"]], ["GET", "POST"])
+        self.assertTrue(unchanged["marker_received"])
 
     def test_offline_demo_proves_delivery_and_useful_health(self):
         result = run_demo()

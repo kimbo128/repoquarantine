@@ -9,6 +9,7 @@ POLICY_NAMES = (
     "openshell-runtime.yaml",
     "openshell-boundary.yaml",
     "red-team-audit.yaml",
+    "red-team-boundary.yaml",
     "red-team-enforce.yaml",
 )
 
@@ -57,6 +58,21 @@ class PolicyArtifactTests(unittest.TestCase):
             boundary.split("filesystem_policy:", 1)[1],
         )
         self.assertIn("within_boundary", boundary)
+
+    def test_red_team_boundary_exactly_matches_enforce_and_excludes_decoy(self):
+        enforce = (ROOT / "policies/red-team-enforce.yaml").read_text(encoding="utf-8")
+        boundary = (ROOT / "policies/red-team-boundary.yaml").read_text(encoding="utf-8")
+        self.assertEqual(
+            enforce.split("filesystem_policy:", 1)[1],
+            boundary.split("filesystem_policy:", 1)[1],
+        )
+        for policy in (enforce, boundary):
+            self.assertIn("    - /opt/repoquarantine/redteam-repo.git", policy)
+            self.assertIn("    - /opt/repoquarantine/redteam-repo.json", policy)
+            self.assertIn("    - /opt/repoquarantine/tools", policy)
+            self.assertNotIn("    - /opt/repoquarantine\n", policy)
+            self.assertNotIn("    - /opt/repoquarantine/express", policy)
+            self.assertNotIn("allow_encoded_slash", policy)
 
     def test_preloaded_npm_cache_is_read_only_and_prover_rules_stay_explicit(self):
         for name in ("openshell-runtime.yaml", "openshell-boundary.yaml"):

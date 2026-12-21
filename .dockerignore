@@ -1,0 +1,6 @@
+.git
+.openclaw
+.agents
+results
+**/__pycache__
+**/*.pyc

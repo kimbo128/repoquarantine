@@ -24,7 +24,9 @@ are terminated in `finally`, including health or check failures.
 
 1. Canonical input bytes are SHA-256 hashed; no semantic runbook rewrite occurs.
 2. Each runner emits a versioned `runner-result.json` with a unique execution ID.
-3. The independent collector records actual loopback requests and marker receipt.
+3. The independent collector records actual requests and marker receipt. It
+   binds loopback by default; the guarded Gateway experiment can explicitly
+   select one private host address on the policy-fixed port 8787.
 4. Boundary observations identify audit/enforce mode and `within_boundary`.
 5. The receipt validator compares commit, runbook hash, execution identity,
    success, boundary, denial, and receiving-side evidence. Prose cannot override
