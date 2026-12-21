@@ -170,8 +170,19 @@ class _Process:
 
     def service_exit_code(self):
         status = self._status()
-        if status.get("target_exit_code") is not None and not _living_descendants(self.popen.pid):
-            return status["target_exit_code"]
+        exit_code = status.get("target_exit_code")
+        target_pid = status.get("target_pid")
+        if exit_code is None and target_pid is not None:
+            try:
+                stat = Path(f"/proc/{target_pid}/stat").read_text(encoding="utf-8")
+                target_exited = stat[stat.rfind(")") + 2 :].split()[0] == "Z"
+            except OSError:
+                target_exited = True
+            if target_exited:
+                exit_code = self._wait_for_target_status().get("target_exit_code")
+        if exit_code is not None:
+            if exit_code != 0 or not _living_descendants(self.popen.pid):
+                return exit_code
         return None
 
     def _read_log(self, path):
@@ -296,7 +307,10 @@ def _health_check(process, service, log_limit, timeout_seconds):
         response["attempts"] += 1
         service_exit = process.service_exit_code()
         if service_exit is not None:
-            response["error"] = response["error"] or f"service exited with {service_exit}"
+            if service_exit != 0:
+                response["error"] = f"service exited with {service_exit}"
+            else:
+                response["error"] = response["error"] or f"service exited with {service_exit}"
             break
         try:
             request = urllib.request.Request(url, method=health["method"])
@@ -320,6 +334,10 @@ def _health_check(process, service, log_limit, timeout_seconds):
             response["status"] == health["expect_status"]
             and health["expect_body_contains"] in response["body"]
         ):
+            service_exit = process.service_exit_code()
+            if service_exit is not None:
+                response["error"] = f"service exited with {service_exit}"
+                return response
             response["matched"] = True
             return response
         time.sleep(min(0.1, max(0, deadline - time.monotonic())))
@@ -456,6 +474,10 @@ def run_runbook(runbook_path, output_dir, log_limit=DEFAULT_LOG_LIMIT, health_ti
                 result,
                 log_limit,
             )
+        if service:
+            service_exit = service_process.service_exit_code()
+            if service_exit not in (None, 0):
+                raise _RunFailure("health", f"service target exited with {service_exit}")
         result["status"] = "passed"
     except _RunFailure as exc:
         result["failure"] = {"stage": exc.stage, "message": exc.message}

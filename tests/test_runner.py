@@ -223,6 +223,49 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["failure"], {"stage": "runner", "message": "RuntimeError: boom"})
 
+    def test_nonzero_service_launcher_fails_despite_healthy_daemon(self):
+        port = unused_port()
+        server_code = (
+            "from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer;\n"
+            "class H(BaseHTTPRequestHandler):\n"
+            " def do_GET(self):\n"
+            "  payload=b'expected-health';self.send_response(200);"
+            "self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload)\n"
+            " def log_message(self,*args): pass\n"
+            f"ThreadingHTTPServer(('127.0.0.1',{port}),H).serve_forever()"
+        )
+        launcher = (
+            "import subprocess,sys,time,urllib.request\n"
+            f"p=subprocess.Popen([sys.executable,'-c',{server_code!r}],start_new_session=True)\n"
+            "for _ in range(100):\n"
+            " try:\n"
+            f"  assert urllib.request.urlopen('http://127.0.0.1:{port}/health',timeout=0.1).read()==b'expected-health';break\n"
+            " except Exception: time.sleep(0.02)\n"
+            "else:\n"
+            " p.kill();sys.exit(9)\n"
+            "open('daemon.pid','w').write(str(p.pid))\n"
+            "sys.exit(7)\n"
+        )
+        service = service_definition(port)
+        service["command"] = f"python3 -c {shlex.quote(launcher)}"
+        runbook = write_runbook(self.root, self.repo, self.commit, service=service)
+        output = self.output()
+        result = run_runbook(runbook, output, health_timeout=2)
+        pid = int((output / "work/repository/daemon.pid").read_text(encoding="utf-8"))
+        self.addCleanup(lambda: os.kill(pid, 9) if self._pid_exists(pid) else None)
+        self.assertEqual(result["status"], "failed", result)
+        self.assertEqual(result["failure"], {
+            "stage": "health",
+            "message": "service health check did not match",
+        })
+        self.assertEqual(result["service"]["exit_code"], 7)
+        self.assertEqual(result["service"]["health"]["error"], "service exited with 7")
+        self.assertFalse(result["service"]["health"]["matched"])
+        self.assert_pid_gone(pid)
+        with socket.socket() as sock:
+            sock.settimeout(0.2)
+            self.assertNotEqual(sock.connect_ex(("127.0.0.1", port)), 0)
+
     def test_daemonized_service_is_killed_during_cleanup(self):
         port = unused_port()
         server_code = (
