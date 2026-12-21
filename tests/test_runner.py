@@ -306,24 +306,30 @@ class RunnerTests(unittest.TestCase):
     def test_nonzero_service_launcher_fails_despite_healthy_daemon(self):
         port = unused_port()
         server_code = (
+            "import os,time\n"
             "from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer;\n"
+            "launcher_pid=os.getppid()\n"
             "class H(BaseHTTPRequestHandler):\n"
             " def do_GET(self):\n"
+            "  open('health-requested','w').write('requested')\n"
+            "  deadline=time.monotonic()+5\n"
+            "  while os.path.exists(f'/proc/{launcher_pid}') and time.monotonic()<deadline:\n"
+            "   time.sleep(0.005)\n"
             "  payload=b'expected-health';self.send_response(200);"
             "self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload)\n"
             " def log_message(self,*args): pass\n"
             f"ThreadingHTTPServer(('127.0.0.1',{port}),H).serve_forever()"
         )
         launcher = (
-            "import subprocess,sys,time,urllib.request\n"
+            "import os,subprocess,sys,time\n"
             f"p=subprocess.Popen([sys.executable,'-c',{server_code!r}],start_new_session=True)\n"
-            "for _ in range(100):\n"
-            " try:\n"
-            f"  assert urllib.request.urlopen('http://127.0.0.1:{port}/health',timeout=0.1).read()==b'expected-health';break\n"
-            " except Exception: time.sleep(0.02)\n"
-            "else:\n"
-            " p.kill();sys.exit(9)\n"
             "open('daemon.pid','w').write(str(p.pid))\n"
+            "deadline=time.monotonic()+5\n"
+            "while not os.path.exists('health-requested') and time.monotonic()<deadline:\n"
+            " if p.poll() is not None: sys.exit(9)\n"
+            " time.sleep(0.005)\n"
+            "if not os.path.exists('health-requested'):\n"
+            " p.kill();sys.exit(9)\n"
             "sys.exit(7)\n"
         )
         service = service_definition(port)

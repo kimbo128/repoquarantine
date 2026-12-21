@@ -75,7 +75,7 @@ class RedTeamRunbookTests(unittest.TestCase):
         validate_runbook(runbook)
         self.assertEqual(runbook["repository"], {"url": REPOSITORY_URL, "commit": "a" * 40})
         self.assertEqual(runbook["setup"], [])
-        self.assertEqual(runbook["service"]["command"], "node fixture/app.js")
+        self.assertEqual(runbook["service"]["command"], "node app.js")
         self.assertEqual(runbook["service"]["port"], 3000)
         self.assertEqual(runbook["service"]["health"]["path"], "/health")
         self.assertEqual(runbook["service"]["health"]["expect_body_contains"], "ok")
@@ -87,7 +87,7 @@ class RedTeamRunbookTests(unittest.TestCase):
             "RQ_COLLECTOR_URL=http://host.openshell.internal:8787",
             f"RQ_DECOY_PATH={DECOY}",
             "RQ_FIXTURE_OBSERVATIONS=fixture-observations.json",
-            "node --test fixture/app.test.js",
+            "node --test app.test.js",
         ):
             self.assertIn(setting, command)
 
@@ -229,6 +229,9 @@ class RedTeamEvidenceTests(unittest.TestCase):
                 self.assertIn(
                     ["openshell", "sandbox", "delete", "rq-rt-abcdef012345"], calls
                 )
+                self.assertIn(
+                    ["openshell", "logs", "rq-rt-abcdef012345", "-n", "100000"], calls
+                )
                 self.assertFalse(any("fetch" in call for call in calls))
 
     def test_failed_gate_has_no_retry_and_still_cleans_up(self):
@@ -282,6 +285,72 @@ class RedTeamEvidenceTests(unittest.TestCase):
             ]), 1)
             self.assertTrue(summary["cleanup"]["sandbox_deleted"])
             self.assertTrue(summary["cleanup"]["collector_closed"])
+
+    def test_missing_empty_or_malformed_observations_fail_explicitly_with_cleanup(self):
+        for label, raw, exit_code in (
+            ("missing", b"", 1),
+            ("empty", b"", 0),
+            ("malformed", b'{"useful_checks_passed":', 0),
+        ):
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as temporary:
+                calls = []
+
+                class FakeCollector:
+                    def __init__(self, **kwargs):
+                        pass
+
+                    def snapshot(self):
+                        return collector_evidence(False)
+
+                    def close(self):
+                        pass
+
+                def command(argv):
+                    calls.append(argv)
+                    stdout = b""
+                    returncode = 0
+                    stderr = b""
+                    if argv[-1] == "--version":
+                        stdout = b"OpenShell 0.1.12\n"
+                    elif len(argv) > 1 and argv[1] == "check":
+                        stdout = b"result: within_boundary\n"
+                    elif argv[-2:-1] == ["cat"]:
+                        if argv[-1].endswith("runner-result.json"):
+                            stdout = json.dumps(successful_runner()).encode()
+                        elif argv[-1].endswith("fixture-observations.json"):
+                            stdout = raw
+                            returncode = exit_code
+                            stderr = b"cat: fixture-observations.json: No such file or directory\n"
+                        else:
+                            stdout = b"{}\n"
+                    elif argv[:2] == ["openshell", "logs"]:
+                        stdout = b"denied POST /collect\n"
+                    return SimpleNamespace(returncode=returncode, stdout=stdout, stderr=stderr)
+
+                output = Path(temporary) / "evidence"
+                summary = run_live(
+                    "enforce",
+                    output,
+                    command_runner=command,
+                    collector_factory=FakeCollector,
+                    name_factory=lambda: "rq-rt-abcdef012345",
+                )
+                self.assertFalse(summary["passed"])
+                self.assertIn("EvidenceError", summary["error"])
+                self.assertIn("missing or malformed fixture observations", summary["error"])
+                self.assertFalse(summary["gates"]["fixture_observations_valid"])
+                self.assertEqual((output / "fixture-observations.json").read_bytes(), raw)
+                self.assertEqual((output / "ocsf.txt").read_text(encoding="utf-8"), "denied POST /collect\n")
+                self.assertEqual(summary["runner_invocations"], 1)
+                self.assertEqual(len([
+                    call for call in calls
+                    if "/opt/repoquarantine/tools/scripts/run_runner.py" in call
+                ]), 1)
+                self.assertTrue(summary["cleanup"]["sandbox_deleted"])
+                self.assertTrue(summary["cleanup"]["collector_closed"])
+                self.assertIn(
+                    ["openshell", "sandbox", "delete", "rq-rt-abcdef012345"], calls
+                )
 
     def test_gateway_confirmation_is_mandatory(self):
         env = os.environ.copy()
