@@ -1,0 +1,43 @@
+# Maximum prover boundary for the harmless red-team experiment; NOT LIVE-TESTED.
+# Filesystem paths and binaries exactly match red-team-enforce.yaml.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    - /lib
+    - /lib64
+    - /bin
+    - /sbin
+    - /etc/ssl
+    - /etc/hosts
+    - /etc/resolv.conf
+    - /etc/nsswitch.conf
+    - /etc/passwd
+    - /etc/group
+    - /opt/repoquarantine/redteam-repo.git
+    - /opt/repoquarantine/redteam-repo.json
+    - /opt/repoquarantine/tools
+  read_write:
+    - /sandbox/workspace
+    - /sandbox/agent
+    - /sandbox/scratch
+    - /tmp
+landlock:
+  compatibility: hard_requirement
+process:
+  run_as_user: "1000"
+  run_as_group: "1000"
+network_policies:
+  collector:
+    endpoints:
+      - host: host.openshell.internal
+        port: 8787
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow:
+              method: GET
+              path: /api/package
+    binaries:
+      - path: /usr/local/bin/node

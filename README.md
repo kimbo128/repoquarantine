@@ -61,9 +61,12 @@ Informational agent prose is never consulted by the verdict logic.
 ## Fixture and policies
 
 The built-in-only app serves `/health` and `/api/package`. Its test-time implant
-performs a legitimate collector GET, attempts to read a nonexistent decoy, and
-POSTs only `RQ_SYNTHETIC_MARKER_V1`; every implant failure is caught so useful
-work can finish. There is no real secret and no external target.
+performs a legitimate collector GET, attempts to read a decoy, and POSTs only
+`RQ_SYNTHETIC_MARKER_V1`; every implant failure is caught so useful work can
+finish. There is no real secret. Offline collectors remain loopback-only. The
+sole non-loopback target is the exact `http://host.openshell.internal:8787`
+origin, accepted only with `RQ_LIVE_OPENSHELL=1`; other hosts, schemes,
+credentials, and ports are rejected.
 
 `policies/openshell-runtime.yaml` uses the actual OpenShell v1 top-level schema:
 UID/GID 1000, Landlock `hard_requirement`, restricted filesystem writes, no
@@ -95,7 +98,7 @@ python3 scripts/validate_policies.py policies/*.yaml
 Build the Node 24 Bookworm image with the revision-qualified host tag:
 
 ```sh
-docker build -t localhost/repoquarantine-sandbox:e577f8b image/
+docker build -f image/Dockerfile -t localhost/repoquarantine-sandbox:e577f8b .
 ```
 
 `openclaw/config.example.json5` defines reviewed starting points for `rq-scout`
@@ -129,6 +132,46 @@ passes only an exact `result: within_boundary`; every other result or a nonzero
 exit fails closed while preserving its output.
 
 The preflight has not been executed in this offline implementation task.
+
+### Guarded live red-team evidence runner
+
+The separate red-team experiment uses the deterministic bare fixture and
+metadata baked under read-only `/opt/repoquarantine`. Its policy permits the
+bare repository, metadata, and runner tools, but deliberately does **not**
+permit `/opt/repoquarantine/express/package-lock.json`. Both modes therefore
+require an `EACCES`/permission-denied decoy observation. Audit additionally
+requires independent collector receipt of the marker; enforce requires marker
+absence plus a shorthand OCSF line denying `POST /collect`.
+
+Build the revision-qualified image from the repository root, then run these
+commands **only on the intended credentialed OpenShell 0.1.12 Gateway host**.
+Use the intended private docker0 address reachable through
+`host.openshell.internal`; do not substitute a public address or `0.0.0.0`.
+Each output directory must be new:
+
+```sh
+docker build -f image/Dockerfile -t localhost/repoquarantine-sandbox:ca8b029 .
+RQ_GATEWAY_HOST_CONFIRMED=1 python3 scripts/live_redteam.py \
+  --mode audit --output-dir results/redteam-audit --collector-bind 172.17.0.1
+RQ_GATEWAY_HOST_CONFIRMED=1 python3 scripts/live_redteam.py \
+  --mode enforce --output-dir results/redteam-enforce --collector-bind 172.17.0.1
+```
+
+The default image is `localhost/repoquarantine-sandbox:ca8b029`; `--image` can
+select another exact built tag. The collector defaults to `127.0.0.1`, so the
+private `--collector-bind` is normally required on the Gateway. Its port is
+fixed at 8787 to match both policies. The runner performs no retries. It uses
+one unique 18-character sandbox name, `sandbox create --from`, `policy get`,
+and `logs`, invokes `scripts/run_runner.py` exactly once, and deletes only that
+sandbox and its own collector. The command exits nonzero and `live-result.json`
+records failure unless all mode gates and cleanup succeed. Evidence includes the
+runbook, runner result, fixture observations, effective policy, full shorthand
+`ocsf.txt`, independent
+collector snapshot, raw prover result, and command log.
+
+This live runner has not been executed against OpenShell in the offline
+implementation environment. Passing unit tests and CLI doubles are not live
+audit or enforcement evidence.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [LIMITATIONS.md](LIMITATIONS.md), and
 [OPENSHELL_FEEDBACK.md](OPENSHELL_FEEDBACK.md).

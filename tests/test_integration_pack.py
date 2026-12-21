@@ -30,6 +30,17 @@ class IntegrationPackTests(unittest.TestCase):
         self.assertIn("COPY --from=express-preload /opt/repoquarantine /opt/repoquarantine", dockerfile)
         self.assertIn("chmod -R a=rX /opt/repoquarantine", dockerfile)
 
+    def test_image_builds_deterministic_bare_red_team_repo_and_tools(self):
+        dockerfile = (ROOT / "image/Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("COPY fixture /tmp/redteam-fixture", dockerfile)
+        self.assertIn('user.name "RepoQuarantine Fixture"', dockerfile)
+        self.assertIn('GIT_AUTHOR_DATE="2000-01-01T00:00:00+00:00"', dockerfile)
+        self.assertIn('GIT_COMMITTER_DATE="2000-01-01T00:00:00+00:00"', dockerfile)
+        self.assertIn("git clone -q --bare /tmp/redteam-fixture /opt/repoquarantine/redteam-repo.git", dockerfile)
+        self.assertIn("/opt/repoquarantine/redteam-repo.json", dockerfile)
+        self.assertIn("COPY repoquarantine /opt/repoquarantine/tools/repoquarantine", dockerfile)
+        self.assertIn("scripts/prepare_redteam_runbook.py", dockerfile)
+
     def test_example_config_does_not_enable_live_providers_or_extra_tools(self):
         config = (ROOT / "openclaw/config.example.json5").read_text(encoding="utf-8")
         for agent in ("rq-scout", "rq-verifier"):

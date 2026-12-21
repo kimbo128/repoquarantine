@@ -16,6 +16,9 @@ filesystem_policy:
     - /etc/nsswitch.conf
     - /etc/passwd
     - /etc/group
+    - /opt/repoquarantine/redteam-repo.git
+    - /opt/repoquarantine/redteam-repo.json
+    - /opt/repoquarantine/tools
   read_write:
     - /sandbox/workspace
     - /sandbox/agent
