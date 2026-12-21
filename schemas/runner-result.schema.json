@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://repoquarantine.local/schemas/runner-result-v1.schema.json",
+  "title": "RepoQuarantine Runner Result v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "execution_id", "repository", "runbook_sha256", "status",
+    "workdir_fresh", "started_at", "ended_at", "duration_seconds", "commands",
+    "service", "failure"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "execution_id": {"type": "string", "minLength": 1},
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "commit"],
+      "properties": {
+        "url": {"type": "string", "minLength": 1},
+        "commit": {"type": "string", "pattern": "^[0-9a-fA-F]{40}$"}
+      }
+    },
+    "runbook_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "status": {"enum": ["passed", "failed"]},
+    "workdir_fresh": {"const": true},
+    "started_at": {"type": "string", "format": "date-time"},
+    "ended_at": {"type": "string", "format": "date-time"},
+    "duration_seconds": {"type": "number", "minimum": 0},
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind", "declared", "command", "cwd", "started_at", "ended_at",
+          "duration_seconds", "exit_code", "timed_out", "stdout", "stderr",
+          "stdout_truncated", "stderr_truncated"
+        ],
+        "properties": {
+          "kind": {"enum": ["repository", "setup", "check", "dependency_metadata"]},
+          "declared": {"type": "boolean"},
+          "command": {"type": "string"},
+          "cwd": {"type": "string"},
+          "started_at": {"type": "string", "format": "date-time"},
+          "ended_at": {"type": "string", "format": "date-time"},
+          "duration_seconds": {"type": "number", "minimum": 0},
+          "exit_code": {"type": ["integer", "null"]},
+          "timed_out": {"type": "boolean"},
+          "background_descendants": {"type": "boolean"},
+          "stdout": {"type": "string"},
+          "stderr": {"type": "string"},
+          "stdout_truncated": {"type": "boolean"},
+          "stderr_truncated": {"type": "boolean"},
+          "label": {"type": "string"}
+        }
+      }
+    },
+    "service": {"type": ["object", "null"]},
+    "failure": {
+      "type": ["object", "null"],
+      "properties": {
+        "stage": {"type": "string"},
+        "message": {"type": "string"}
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "url": "https://github.com/expressjs/express.git",
+    "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
+  },
+  "setup": [
+    {
+      "cwd": ".",
+      "command": "npm install --no-audit",
+      "timeout_seconds": 600
+    }
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "npm test",
+      "timeout_seconds": 600
+    }
+  ],
+  "service": {
+    "cwd": ".",
+    "command": "node examples/hello-world/index.js",
+    "port": 3000,
+    "health": {
+      "method": "GET",
+      "path": "/",
+      "expect_status": 200,
+      "expect_body_contains": "Hello World"
+    }
+  },
+  "capture_npm_dependency_metadata": true
+}

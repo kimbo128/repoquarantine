@@ -1,0 +1,9 @@
+{
+  "name": "repoquarantine-harmless-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Built-in-only useful web app and deterministic synthetic test implant",
+  "scripts": {
+    "test": "node --test app.test.js"
+  }
+}
