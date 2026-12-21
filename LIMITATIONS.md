@@ -6,9 +6,14 @@
   Identity mappings, executable paths, smart-HTTP matchers, enforcement,
   effective-policy capture, and OCSF commands still require the guarded host
   preflight and live Gate A.
-- The runner provides functional replay, **not hermetic builds**. npm installation
-  can resolve mutable dependency content unless the future runbook and image add
-  stronger lockfile and network controls.
+- The runner provides functional replay, **not hermetic builds**. The Express
+  image fixes its generated lockfile and npm cache as image artifacts, but a
+  rebuild can resolve different transitive content and arbitrary repositories
+  do not inherit a preloaded offline installation.
+- The prover-compatible npm rules omit `allow_encoded_slash`; the pinned Express
+  runbook therefore requires its read-only image cache and `--offline` instead
+  of scoped registry URLs. Generic network access, an online fallback, or a
+  skipped proof is not an alternative.
 - Harmless fixture behavior says nothing about whether arbitrary repository code
   is harmless. The runner must not be treated as a sandbox by itself.
 - This is **not complete DLP**. Allowed requests can carry data, and method/path

@@ -13,6 +13,23 @@ class IntegrationPackTests(unittest.TestCase):
         self.assertIn("USER node", dockerfile)
         self.assertIn("WORKDIR /sandbox/workspace", dockerfile)
 
+    def test_image_preloads_pinned_express_lockfile_and_npm_cache(self):
+        dockerfile = (ROOT / "image/Dockerfile").read_text(encoding="utf-8")
+        commit = "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
+        self.assertIn("FROM node:24-bookworm AS express-preload", dockerfile)
+        self.assertIn(f"ARG EXPRESS_COMMIT={commit}", dockerfile)
+        self.assertIn('git -C /tmp/express checkout --detach "$EXPRESS_COMMIT"', dockerfile)
+        self.assertIn('test "$(git -C /tmp/express rev-parse HEAD)" = "$EXPRESS_COMMIT"', dockerfile)
+        self.assertIn(
+            "npm install --package-lock=true --ignore-scripts --no-audit "
+            "--cache /opt/repoquarantine/npm-cache",
+            dockerfile,
+        )
+        self.assertIn("cp package-lock.json /opt/repoquarantine/express/package-lock.json", dockerfile)
+        self.assertIn('"npm_cache_manifest_sha256"', dockerfile)
+        self.assertIn("COPY --from=express-preload /opt/repoquarantine /opt/repoquarantine", dockerfile)
+        self.assertIn("chmod -R a=rX /opt/repoquarantine", dockerfile)
+
     def test_example_config_does_not_enable_live_providers_or_extra_tools(self):
         config = (ROOT / "openclaw/config.example.json5").read_text(encoding="utf-8")
         for agent in ("rq-scout", "rq-verifier"):
@@ -23,7 +40,8 @@ class IntegrationPackTests(unittest.TestCase):
         self.assertIn('backend: "openshell"', config)
         self.assertIn('command: "/usr/local/bin/openshell"', config)
         self.assertIn('gateway: "ama"', config)
-        self.assertEqual(config.count('from: "repoquarantine-agent:0.1"'), 2)
+        self.assertEqual(config.count('from: "localhost/repoquarantine-sandbox:e577f8b"'), 2)
+        self.assertNotIn("repoquarantine-agent:0.1", config)
         self.assertNotIn('from: "openclaw"', config)
         self.assertNotIn("defaults:", config)
 
@@ -35,10 +53,15 @@ class IntegrationPackTests(unittest.TestCase):
         self.assertIn("effective-policy.yaml", script)
         self.assertIn("43fca52d28a422c8be48fd489cbd4f2d6152bab6", script)
         self.assertIn("git clone --no-checkout", script)
-        self.assertIn("ocsf.jsonl", script)
+        self.assertIn("cp /opt/repoquarantine/express/package-lock.json ./package-lock.json", script)
+        self.assertIn("npm ci --cache /opt/repoquarantine/npm-cache --no-audit --offline", script)
+        self.assertIn("npm test", script)
+        self.assertIn("test ! -w /opt/repoquarantine/npm-cache", script)
+        self.assertIn("ocsf.txt", script)
+        self.assertNotIn("ocsf.jsonl", script)
         for probe in ("stat -c", "readlink -f", "find /sandbox", "sleep 0", "rmdir", "/sandbox/agent/rq-write-probe"):
             self.assertIn(probe, script)
-        self.assertIn('SANDBOX_NAME="rq-preflight-', script)
+        self.assertIn("printf -v SANDBOX_NAME 'rq-pf-", script)
         self.assertIn('sandbox delete "$SANDBOX_NAME"', script)
         self.assertNotIn("sandbox delete --all", script)
 

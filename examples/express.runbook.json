@@ -7,7 +7,12 @@
   "setup": [
     {
       "cwd": ".",
-      "command": "npm install --no-audit",
+      "command": "cp /opt/repoquarantine/express/package-lock.json ./package-lock.json",
+      "timeout_seconds": 30
+    },
+    {
+      "cwd": ".",
+      "command": "npm ci --cache /opt/repoquarantine/npm-cache --no-audit --offline",
       "timeout_seconds": 600
     }
   ],

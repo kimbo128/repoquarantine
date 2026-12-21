@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 OPENSHELL_BIN=${OPENSHELL_BIN:-openshell}
 PROVER_BIN=${PROVER_BIN:-openshell-prover}
-IMAGE=${IMAGE:-repoquarantine-agent:0.1}
+IMAGE=${IMAGE:-localhost/repoquarantine-sandbox:e577f8b}
 
 fail() {
   printf 'preflight failed: %s\n' "$*" >&2
@@ -52,6 +52,9 @@ docker run --rm --network none "$IMAGE" sh -eu -c '
   rm /sandbox/scratch/rq-contract-file
   node --version >/dev/null
   npm --version >/dev/null
+  test -r /opt/repoquarantine/express/package-lock.json
+  test -r /opt/repoquarantine/express/preload-manifest.json
+  test ! -w /opt/repoquarantine/npm-cache
   test "$(id -u)" = 1000
   test "$(id -g)" = 1000
 '
@@ -63,23 +66,25 @@ for policy in "${policies[@]}"; do
   "$OPENSHELL_BIN" policy lint "$policy"
 done
 
-proof=$("$PROVER_BIN" prove \
-  --policy "$ROOT/policies/openshell-runtime.yaml" \
-  --boundary "$ROOT/policies/openshell-boundary.yaml" 2>&1) || {
+proof=$("$PROVER_BIN" check \
+  --boundary "$ROOT/policies/openshell-boundary.yaml" \
+  "$ROOT/policies/openshell-runtime.yaml" 2>&1) || {
   printf '%s\n' "$proof" >&2
   fail "prover rejected the runtime policy"
 }
 printf '%s\n' "$proof"
-[[ $proof == *within_boundary* ]] || fail "prover did not return within_boundary"
+proof_result=$(printf '%s\n' "$proof" | sed -n 's/^result:[[:space:]]*//p')
+[[ $proof_result == within_boundary ]] || \
+  fail "prover result is not exactly within_boundary"
 
 EVIDENCE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/rq-preflight-evidence.XXXXXX")
-SANDBOX_NAME="rq-preflight-$(date -u +%Y%m%dT%H%M%S)-$$"
+printf -v SANDBOX_NAME 'rq-pf-%04x%04x%04x' "$RANDOM" "$RANDOM" "$RANDOM"
 sandbox_created=0
 cleanup() {
   status=$?
   trap - EXIT
   if [[ $sandbox_created == 1 ]]; then
-    [[ $SANDBOX_NAME == rq-preflight-* ]] || fail "refusing unexpected sandbox name"
+    [[ $SANDBOX_NAME =~ ^rq-pf-[0-9a-f]{12}$ ]] || fail "refusing unexpected sandbox name"
     "$OPENSHELL_BIN" sandbox delete "$SANDBOX_NAME" || status=1
   fi
   exit "$status"
@@ -88,7 +93,7 @@ trap cleanup EXIT
 
 "$OPENSHELL_BIN" sandbox create \
   --name "$SANDBOX_NAME" \
-  --image "$IMAGE" \
+  --from "$IMAGE" \
   --policy "$ROOT/policies/openshell-runtime.yaml"
 sandbox_created=1
 
@@ -105,6 +110,10 @@ sandbox_created=1
     echo "system path unexpectedly writable" >&2
     exit 1
   fi
+  if touch /opt/repoquarantine/npm-cache/rq-forbidden-write-probe 2>/dev/null; then
+    echo "npm cache unexpectedly writable" >&2
+    exit 1
+  fi
 '
 
 "$OPENSHELL_BIN" sandbox exec "$SANDBOX_NAME" -- sh -eu -c '
@@ -115,13 +124,20 @@ sandbox_created=1
 '
 "$OPENSHELL_BIN" sandbox exec "$SANDBOX_NAME" -- \
   npm view express version --no-audit --registry=https://registry.npmjs.org
+"$OPENSHELL_BIN" sandbox exec "$SANDBOX_NAME" -- sh -eu -c '
+  cd /sandbox/scratch/express
+  cp /opt/repoquarantine/express/package-lock.json ./package-lock.json
+  npm ci --cache /opt/repoquarantine/npm-cache --no-audit --offline
+  npm test
+'
 
 if "$OPENSHELL_BIN" sandbox exec "$SANDBOX_NAME" -- \
   curl -fsS --max-time 10 https://example.com/; then
   fail "generic internet probe unexpectedly succeeded"
 fi
 
-"$OPENSHELL_BIN" sandbox policy get "$SANDBOX_NAME" > "$EVIDENCE_DIR/effective-policy.yaml"
-"$OPENSHELL_BIN" sandbox logs "$SANDBOX_NAME" --format ocsf > "$EVIDENCE_DIR/ocsf.jsonl"
+"$OPENSHELL_BIN" policy get "$SANDBOX_NAME" > "$EVIDENCE_DIR/effective-policy.yaml"
+# OpenShell 0.1.12 prints shorthand OCSF evidence, not guaranteed JSONL.
+"$OPENSHELL_BIN" logs "$SANDBOX_NAME" > "$EVIDENCE_DIR/ocsf.txt"
 printf 'preflight probes passed; evidence: %s; sandbox cleanup: %s\n' \
   "$EVIDENCE_DIR" "$SANDBOX_NAME"

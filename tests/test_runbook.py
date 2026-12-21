@@ -17,7 +17,13 @@ class RunbookValidationTests(unittest.TestCase):
     def test_express_example_and_versioned_schema(self):
         validate_runbook(self.runbook)
         self.assertEqual(self.runbook["repository"]["commit"], "43fca52d28a422c8be48fd489cbd4f2d6152bab6")
-        self.assertEqual(self.runbook["setup"][0]["command"], "npm install --no-audit")
+        self.assertEqual(
+            [step["command"] for step in self.runbook["setup"]],
+            [
+                "cp /opt/repoquarantine/express/package-lock.json ./package-lock.json",
+                "npm ci --cache /opt/repoquarantine/npm-cache --no-audit --offline",
+            ],
+        )
         self.assertEqual(self.runbook["checks"][0]["command"], "npm test")
         self.assertEqual(self.runbook["service"]["command"], "node examples/hello-world/index.js")
         self.assertEqual(self.runbook["service"]["port"], 3000)

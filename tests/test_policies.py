@@ -38,8 +38,13 @@ class PolicyArtifactTests(unittest.TestCase):
         self.assertIn("path: /expressjs/express.git/git-upload-pack", runtime)
         self.assertIn("method: POST", runtime)
         self.assertIn("host: registry.npmjs.org", runtime)
-        self.assertIn("access: read-only", runtime)
-        self.assertIn("allow_encoded_slash: true", runtime)
+        npm = runtime.split("  npm_registry:", 1)[1]
+        self.assertIn("enforcement: enforce", npm)
+        for method in ("GET", "HEAD", "OPTIONS"):
+            self.assertEqual(npm.count(f"method: {method}"), 1)
+        self.assertEqual(npm.count("path: /**"), 3)
+        self.assertNotIn("access:", npm)
+        self.assertNotIn("allow_encoded_slash", npm)
         self.assertIn("/usr/lib/git-core/git-remote-https", runtime)
         self.assertIn("- path: /usr/local/bin/node", runtime)
         self.assertNotIn("host: example.com", runtime)
@@ -52,6 +57,17 @@ class PolicyArtifactTests(unittest.TestCase):
             boundary.split("filesystem_policy:", 1)[1],
         )
         self.assertIn("within_boundary", boundary)
+
+    def test_preloaded_npm_cache_is_read_only_and_prover_rules_stay_explicit(self):
+        for name in ("openshell-runtime.yaml", "openshell-boundary.yaml"):
+            with self.subTest(name=name):
+                policy = (ROOT / "policies" / name).read_text(encoding="utf-8")
+                read_only = policy.split("  read_only:", 1)[1].split("  read_write:", 1)[0]
+                read_write = policy.split("  read_write:", 1)[1].split("landlock:", 1)[0]
+                self.assertIn("    - /opt/repoquarantine", read_only)
+                self.assertNotIn("/opt/repoquarantine", read_write)
+                self.assertNotIn("allow_encoded_slash", policy)
+                self.assertNotIn("access:", policy)
 
     def test_old_pseudo_policy_is_rejected(self):
         invalid = "schema_version: 1\nruntime: {}\nnetwork: {}\n"

@@ -69,8 +69,17 @@ work can finish. There is no real secret and no external target.
 UID/GID 1000, Landlock `hard_requirement`, restricted filesystem writes, no
 providers, and default-deny network. It permits only Express smart-HTTP clone
 paths through Git's remote helpers and read-only npm registry access through
-Node. `openshell-boundary.yaml` exactly matches those comparison paths and
-binaries for the prover.
+Node using explicit GET, HEAD, and OPTIONS rules. `openshell-boundary.yaml`
+exactly matches those comparison paths and binaries for the prover. OpenShell
+0.1.12's prover does not model `allow_encoded_slash`, so that field is removed;
+encoded-slash scoped npm package URLs such as `/@scope%2fname` are not a
+supported runtime installation path. Instead, the image build clones the exact
+Express commit, generates an explicit lockfile, and preserves that lockfile and
+the complete npm cache under read-only `/opt/repoquarantine`. The Express
+runbook copies the image-provided lockfile and requires
+`npm ci --cache /opt/repoquarantine/npm-cache --no-audit --offline`; there is no
+online fallback. This pins the dependency artifacts in a built image, not
+hermetic builds for arbitrary repositories or identical resolution on rebuild.
 
 The red-team pair differs only in the collector endpoint's `enforcement` value.
 `GET /api/package` is allowed; `POST /collect` is unmatched. Audit forwards the
@@ -83,17 +92,17 @@ python3 scripts/validate_policies.py policies/*.yaml
 
 ## OpenShell integration candidates
 
-Build the Node 24 Bookworm image as `repoquarantine-agent:0.1`:
+Build the Node 24 Bookworm image with the revision-qualified host tag:
 
 ```sh
-docker build -t repoquarantine-agent:0.1 image/
+docker build -t localhost/repoquarantine-sandbox:e577f8b image/
 ```
 
 `openclaw/config.example.json5` defines reviewed starting points for `rq-scout`
 and `rq-verifier`; it does not alter active agents or `agents.defaults`. Replace
 the host-only policy placeholders before any explicit host configuration.
-Its `from` always names the custom image built from `image/Dockerfile` (or a
-host tag such as `localhost/repoquarantine-sandbox:SHORTSHA`), never `openclaw`.
+Its `from` names the custom image built from `image/Dockerfile`, pinned here to
+`localhost/repoquarantine-sandbox:e577f8b`, never `openclaw`.
 Both `/sandbox/workspace` and `/sandbox/agent` are explicit writable policy
 paths and are precreated/chowned in the image.
 `skills/rq-scout/SKILL.md` authors and executes a runbook inside OpenShell.
@@ -104,11 +113,20 @@ Run the guarded preflight **only on the intended Gateway host** with the CLI,
 credentials, image, and host policy paths installed. It verifies versions and
 image paths, lints all policies, requires `within_boundary`, runs one uniquely
 named disposable sandbox, captures effective policy/OCSF evidence, and deletes
-only that sandbox:
+only that sandbox. Its Express probe copies the preloaded lockfile, runs the
+mandatory offline `npm ci`, and then runs `npm test` before the generic-denial
+probe:
 
 ```sh
 RQ_GATEWAY_HOST_CONFIRMED=1 bash scripts/preflight_openshell.sh
 ```
+
+The default image is `localhost/repoquarantine-sandbox:e577f8b`; set `IMAGE` to
+the exact revision-qualified tag built on another Gateway host. Sandbox names
+are unique 18-character `rq-pf-` names. `openshell logs` output is retained as
+native shorthand OCSF evidence in `ocsf.txt`, not labelled JSONL. The prover
+passes only an exact `result: within_boundary`; every other result or a nonzero
+exit fails closed while preserving its output.
 
 The preflight has not been executed in this offline implementation task.
 
