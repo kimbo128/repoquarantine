@@ -40,6 +40,10 @@ class IntegrationPackTests(unittest.TestCase):
         self.assertIn("/opt/repoquarantine/redteam-repo.json", dockerfile)
         self.assertIn("COPY repoquarantine /opt/repoquarantine/tools/repoquarantine", dockerfile)
         self.assertIn("scripts/prepare_redteam_runbook.py", dockerfile)
+        ownership = "chown -R node:node /opt/repoquarantine/redteam-repo.git"
+        self.assertIn(ownership, dockerfile)
+        self.assertLess(dockerfile.index(ownership), dockerfile.index("chmod -R a=rX /opt/repoquarantine"))
+        self.assertNotIn("safe.directory", dockerfile)
 
     def test_example_config_does_not_enable_live_providers_or_extra_tools(self):
         config = (ROOT / "openclaw/config.example.json5").read_text(encoding="utf-8")

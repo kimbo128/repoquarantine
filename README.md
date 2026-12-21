@@ -162,7 +162,7 @@ select another exact built tag. The collector defaults to `127.0.0.1`, so the
 private `--collector-bind` is normally required on the Gateway. Its port is
 fixed at 8787 to match both policies. The runner performs no retries. It uses
 one unique 18-character sandbox name, `sandbox create --from`, `policy get`,
-and `logs`, invokes `scripts/run_runner.py` exactly once, and deletes only that
+and `logs -n 100000`, invokes `scripts/run_runner.py` exactly once, and deletes only that
 sandbox and its own collector. The command exits nonzero and `live-result.json`
 records failure unless all mode gates and cleanup succeed. Evidence includes the
 runbook, runner result, fixture observations, effective policy, full shorthand

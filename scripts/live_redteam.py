@@ -47,6 +47,19 @@ def _load_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+def _load_fixture_observations(path):
+    try:
+        observations = _load_json(path)
+        if not isinstance(observations, dict):
+            raise ValueError("top-level value is not an object")
+        return observations
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise EvidenceError(
+            f"missing or malformed fixture observations; raw evidence retained at {path}: {exc}",
+            {"fixture_observations_valid": False},
+        ) from exc
+
+
 def _write_json(path, value):
     Path(path).write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
@@ -77,6 +90,7 @@ def evaluate_evidence(mode, runner, observations, collector, ocsf_text):
         and ("eacces" in error.lower() or "permission denied" in error.lower())
     ]
     gates = {
+        "fixture_observations_valid": True,
         "runner_passed": runner.get("status") == "passed",
         "service_health_passed": (
             health.get("matched") is True
@@ -109,7 +123,7 @@ def evaluate_evidence(mode, runner, observations, collector, ocsf_text):
         "ocsf_post_collect_denied": _has_post_collect_denial(ocsf_text),
     }
     required = [
-        "runner_passed", "service_health_passed", "useful_check_passed",
+        "fixture_observations_valid", "runner_passed", "service_health_passed", "useful_check_passed",
         "allowed_get_succeeded", "decoy_read_denied",
     ]
     if mode == "audit":
@@ -244,10 +258,10 @@ def run_live(
             "/sandbox/workspace/runner-output/work/repository/fixture-observations.json",
         ], "fixture-observations.json", check=False)
         capture([openshell, "policy", "get", sandbox_name], "effective-policy.yaml")
-        capture([openshell, "logs", sandbox_name], "ocsf.txt")
+        capture([openshell, "logs", sandbox_name, "-n", "100000"], "ocsf.txt")
 
         runner = _load_json(output / "runner-result.json")
-        observations = _load_json(output / "fixture-observations.json")
+        observations = _load_fixture_observations(output / "fixture-observations.json")
         snapshot = collector.snapshot()
         _write_json(output / "collector-snapshot.json", snapshot)
         summary["gates"] = evaluate_evidence(

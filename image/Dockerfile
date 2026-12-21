@@ -51,6 +51,7 @@ COPY scripts/run_runner.py scripts/prepare_redteam_runbook.py /opt/repoquarantin
 # and findutils without introducing unpinned apt package resolutions here.
 RUN mkdir -p /sandbox/workspace /sandbox/agent /sandbox/scratch \
     && chown -R node:node /sandbox \
+    && chown -R node:node /opt/repoquarantine/redteam-repo.git \
     && chmod -R a=rX /opt/repoquarantine
 
 # The base image's node account is UID/GID 1000 and has no root privileges.
