@@ -20,6 +20,7 @@ filesystem_policy:
     - /etc/group
     - /etc/ld.so.cache
     - /etc/localtime
+    - /opt/repoquarantine
   read_write:
     - /sandbox/workspace
     - /sandbox/agent

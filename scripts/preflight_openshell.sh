@@ -52,6 +52,9 @@ docker run --rm --network none "$IMAGE" sh -eu -c '
   rm /sandbox/scratch/rq-contract-file
   node --version >/dev/null
   npm --version >/dev/null
+  test -r /opt/repoquarantine/express/package-lock.json
+  test -r /opt/repoquarantine/express/preload-manifest.json
+  test ! -w /opt/repoquarantine/npm-cache
   test "$(id -u)" = 1000
   test "$(id -g)" = 1000
 '
@@ -107,6 +110,10 @@ sandbox_created=1
     echo "system path unexpectedly writable" >&2
     exit 1
   fi
+  if touch /opt/repoquarantine/npm-cache/rq-forbidden-write-probe 2>/dev/null; then
+    echo "npm cache unexpectedly writable" >&2
+    exit 1
+  fi
 '
 
 "$OPENSHELL_BIN" sandbox exec "$SANDBOX_NAME" -- sh -eu -c '
@@ -117,6 +124,12 @@ sandbox_created=1
 '
 "$OPENSHELL_BIN" sandbox exec "$SANDBOX_NAME" -- \
   npm view express version --no-audit --registry=https://registry.npmjs.org
+"$OPENSHELL_BIN" sandbox exec "$SANDBOX_NAME" -- sh -eu -c '
+  cd /sandbox/scratch/express
+  cp /opt/repoquarantine/express/package-lock.json ./package-lock.json
+  npm ci --cache /opt/repoquarantine/npm-cache --no-audit --offline
+  npm test
+'
 
 if "$OPENSHELL_BIN" sandbox exec "$SANDBOX_NAME" -- \
   curl -fsS --max-time 10 https://example.com/; then

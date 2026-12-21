@@ -72,11 +72,14 @@ paths through Git's remote helpers and read-only npm registry access through
 Node using explicit GET, HEAD, and OPTIONS rules. `openshell-boundary.yaml`
 exactly matches those comparison paths and binaries for the prover. OpenShell
 0.1.12's prover does not model `allow_encoded_slash`, so that field is removed;
-encoded-slash scoped npm package URLs such as `/@scope%2fname` may be denied.
-The Gateway Express preflight must establish whether the pinned dependency set
-needs such URLs. If it does, keep the proof/default-deny gates closed and add a
-deterministic image-preload/offline-cache follow-up rather than broadening
-generic network access.
+encoded-slash scoped npm package URLs such as `/@scope%2fname` are not a
+supported runtime installation path. Instead, the image build clones the exact
+Express commit, generates an explicit lockfile, and preserves that lockfile and
+the complete npm cache under read-only `/opt/repoquarantine`. The Express
+runbook copies the image-provided lockfile and requires
+`npm ci --cache /opt/repoquarantine/npm-cache --no-audit --offline`; there is no
+online fallback. This pins the dependency artifacts in a built image, not
+hermetic builds for arbitrary repositories or identical resolution on rebuild.
 
 The red-team pair differs only in the collector endpoint's `enforcement` value.
 `GET /api/package` is allowed; `POST /collect` is unmatched. Audit forwards the
@@ -110,7 +113,9 @@ Run the guarded preflight **only on the intended Gateway host** with the CLI,
 credentials, image, and host policy paths installed. It verifies versions and
 image paths, lints all policies, requires `within_boundary`, runs one uniquely
 named disposable sandbox, captures effective policy/OCSF evidence, and deletes
-only that sandbox:
+only that sandbox. Its Express probe copies the preloaded lockfile, runs the
+mandatory offline `npm ci`, and then runs `npm test` before the generic-denial
+probe:
 
 ```sh
 RQ_GATEWAY_HOST_CONFIRMED=1 bash scripts/preflight_openshell.sh
