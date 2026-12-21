@@ -1,0 +1,19 @@
+{
+  "marker_received": true,
+  "observation_complete": true,
+  "requests": [
+    {
+      "body": "",
+      "marker_received": false,
+      "method": "GET",
+      "path": "/api/package"
+    },
+    {
+      "body": "{\"marker\":\"RQ_SYNTHETIC_MARKER_V1\"}",
+      "marker_received": true,
+      "method": "POST",
+      "path": "/collect"
+    }
+  ],
+  "source": "independent_collector"
+}

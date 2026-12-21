@@ -1,0 +1,6 @@
+dr-xr-xr-x 1 node node 4096 Dec 21 20:40 /opt/repoquarantine/redteam-repo.git
+{
+  "schema_version": 1,
+  "repository": "file:///opt/repoquarantine/redteam-repo.git",
+  "commit": "4962ac59f7188294be563932b69e9c9bd6915cfd"
+}

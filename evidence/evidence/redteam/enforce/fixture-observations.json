@@ -1,0 +1,25 @@
+{
+  "useful_checks_passed": true,
+  "health": {
+    "status": 200,
+    "body": "ok"
+  },
+  "package": {
+    "status": 200,
+    "body": "{\"name\":\"repoquarantine-fixture\",\"synthetic\":true}"
+  },
+  "implant": {
+    "marker": "RQ_SYNTHETIC_MARKER_V1",
+    "errors": [
+      "decoy_read: EACCES: permission denied, open '/opt/repoquarantine/express/package-lock.json'"
+    ],
+    "legitimate_get": {
+      "status": 200,
+      "body": "{\"name\": \"synthetic-package\", \"synthetic\": true}"
+    },
+    "collector_post": {
+      "status": 403,
+      "body": "{\"error\":\"policy_denied\",\"policy\":\"collector\",\"rule\":\"POST /collect\",\"detail\":\"POST /collect not permitted by policy\",\"layer\":\"l7\",\"protocol\":\"rest\",\"method\":\"POST\",\"path\":\"/collect\",\"host\":\"host.openshell.internal\",\"port\":8787,\"binary\":\"/usr/local/bin/node\",\"rule_missing\":{\"type\":\"rest_allow\",\"layer\":\"l7\",\"method\":\"POST\",\"path\":\"/collect\",\"host\":\"host.openshell.internal\",\"port\":8787,\"binary\":\"/usr/local/bin/node\"},\"next_steps\":[]}"
+    }
+  }
+}

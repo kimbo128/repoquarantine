@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFLIGHT = ROOT / "scripts/preflight_openshell.sh"
-IMAGE = "localhost/repoquarantine-sandbox:e577f8b"
+IMAGE = "localhost/repoquarantine-sandbox:v1"
 
 FAKE_CLI = """#!/usr/bin/env python3
 import json

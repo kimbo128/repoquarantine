@@ -1,4 +1,4 @@
-# OpenShell 0.1.12 integration candidate; NOT LIVE-TESTED.
+# OpenShell 0.1.12. Used in the recorded live runs of 2026-12-21 (see evidence/).
 # Only GET /api/package is allowed; POST /collect is unmatched and denied.
 # Audit forwards the violation; enforce blocks it. No providers are configured.
 version: 1

@@ -2,7 +2,7 @@
 // This file does not modify agents.defaults or any active Gateway config.
 // Policy paths are HOST-side placeholders outside every agent workspace.
 // `from` MUST be the custom image built from image/Dockerfile, never "openclaw".
-// This example pins the image built for host revision e577f8b.
+// The tag matches the docker build command in the README.
 {
   agents: {
     list: [
@@ -20,7 +20,7 @@
           openshell: {
             command: "/usr/local/bin/openshell",
             gateway: "ama",
-            from: "localhost/repoquarantine-sandbox:e577f8b",
+            from: "localhost/repoquarantine-sandbox:v1",
             mode: "remote",
             autoProviders: false,
             policy: "/HOST_ONLY/OUTSIDE_AGENT_WORKSPACES/openshell-runtime.yaml",
@@ -45,7 +45,7 @@
           openshell: {
             command: "/usr/local/bin/openshell",
             gateway: "ama",
-            from: "localhost/repoquarantine-sandbox:e577f8b",
+            from: "localhost/repoquarantine-sandbox:v1",
             mode: "remote",
             autoProviders: false,
             policy: "/HOST_ONLY/OUTSIDE_AGENT_WORKSPACES/openshell-runtime.yaml",

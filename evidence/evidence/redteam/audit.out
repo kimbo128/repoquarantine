@@ -1,0 +1,28 @@
+{
+  "cleanup": {
+    "collector_closed": true,
+    "sandbox_deleted": true
+  },
+  "collector_bind": "172.17.0.1",
+  "collector_port": 8787,
+  "experiment": "live_openshell_redteam",
+  "gates": {
+    "allowed_get_succeeded": true,
+    "collector_marker_absent": false,
+    "collector_marker_received": true,
+    "collector_post_observed": true,
+    "decoy_read_denied": true,
+    "fixture_observations_valid": true,
+    "ocsf_post_collect_denied": false,
+    "runner_passed": true,
+    "service_health_passed": true,
+    "useful_check_passed": true
+  },
+  "image": "localhost/repoquarantine-sandbox:603e598",
+  "mode": "audit",
+  "passed": true,
+  "runner_exit_code": 0,
+  "runner_invocations": 1,
+  "sandbox_name": "rq-rt-1c968d44eb0d",
+  "schema_version": 1
+}

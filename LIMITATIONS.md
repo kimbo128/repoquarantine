@@ -1,11 +1,11 @@
 # Limitations
 
-- This is a **Node.js vertical slice** and an offline-independent implementation.
-- The integration pack targets OpenShell 0.1.12 but remains candidates only.
-  Offline structural checks are not official policy lint or prover success.
-  Identity mappings, executable paths, smart-HTTP matchers, enforcement,
-  effective-policy capture, and OCSF commands still require the guarded host
-  preflight and live Gate A.
+- This is a **Node.js vertical slice** with offline-independent tests and
+  recorded OpenShell runs; the evidence is scoped to those runs.
+- The integration pack targets OpenShell 0.1.12 and was exercised in the recorded
+  2026-12-21 Express and red-team runs. This does not validate other OpenShell
+  releases, images, policies, or repositories. Offline structural checks alone
+  are not official policy lint or prover success.
 - The runner provides functional replay, **not hermetic builds**. The Express
   image fixes its generated lockfile and npm cache as image artifacts, but a
   rebuild can resolve different transitive content and arbitrary repositories
@@ -21,11 +21,14 @@
   possible channel is closed.
 - The local demo proves collector delivery and useful app/test completion only.
   It is not proof of OpenShell audit or enforcement behavior.
-- The guarded live red-team runner is implemented but has not been executed on
-  a Gateway here. Its offline CLI-double tests verify command, gate, packaging,
-  and cleanup contracts only, never OpenShell enforcement. Live execution
-  requires OpenShell 0.1.12 credentials, a private host collector bind address,
-  and port 8787; a failed gate is preserved as evidence and is not retried.
+- The guarded live red-team runner was exercised on 2026-12-21 in audit execution
+  `3b2753ef-bc51-42a9-87ff-1ef74e40b766` and enforce execution
+  `2ac24b60-e636-4e3e-98a7-84d87e6ca396`. Those results cover only the recorded
+  fixture and configuration. Offline CLI-double tests separately verify command,
+  gate, packaging, and cleanup contracts; they are not additional live evidence.
+  Another live execution requires OpenShell 0.1.12 credentials, a private host
+  collector bind address, and port 8787; a failed gate is preserved as evidence
+  and is not retried.
 - The enforce log gate recognizes shorthand OCSF denial when `POST`, `/collect`,
   and `denied`/`deny` occur on the same line. Full native output is retained for
   diagnosis if the pinned release emits a different layout.

@@ -1,222 +1,126 @@
-# RepoQuarantine
+<p align="center">
+  <img src="docs/assets/hero.png" width="100%" alt="Should you run this repo? RepoQuarantine runs it for you in two locked-down sandboxes and hands you a receipt. Example receipt: expressjs/express, Scout passed in 22.0 s, Verifier passed in 14.0 s, same runbook, verdict REPRODUCED.">
+</p>
 
-Two agents. Two fresh sandboxes. One verified run.
+<p align="center">
+  <a href="#check-our-evidence-yourself">Check the evidence</a> ·
+  <a href="#try-it">Try it</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="LIMITATIONS.md">Limits</a>
+</p>
 
-RepoQuarantine separates **authoring** from **replaying**. A later Scout agent will
-write a structured runbook in one OpenShell sandbox. A fresh Verifier will replay
-that runbook in another sandbox and produce evidence for a deterministic receipt.
-This repository currently contains the **offline-independent Node.js vertical
-slice** plus an OpenShell 0.1.12 integration pack. The image, agent example,
-skills, and policies are integration candidates awaiting host validation. No
-live Scout/Verifier run, policy lint, prover result, or OpenShell enforcement
-result is claimed.
+## The problem
 
-## Quick start
+You find a repo that looks useful. The README says `npm install`. That one command runs code from strangers with your user rights, next to your SSH keys and tokens.
 
-No third-party Python or npm packages are required for the fixture or tests.
+So you either trust it or you skip it. And if you ask an AI agent to try it for you, you get a chat message saying "it works", from an agent that just ran the same unknown code.
 
-```sh
-python3 -m unittest discover -s tests -v
-python3 scripts/validate_runbook.py examples/express.runbook.json
-python3 scripts/offline_fixture_demo.py
-```
+## What RepoQuarantine does
 
-The demo starts an independent Python collector on loopback, runs the useful Node
-tests with the deterministic test-time implant enabled, and verifies both app
-health and collector receipt of the constant synthetic marker. It is a **local
-functional fixture, not proof of OpenShell enforcement**.
+It answers two questions before the repo touches your own environment:
 
-## Run a runbook
+| | Question | Who answers it |
+|---|---|---|
+| **1** | **Does it really work?** | Two OpenClaw agents. The Scout writes down the exact steps and runs them. The Verifier repeats the same steps in a fresh sandbox, without seeing the Scout's session. |
+| **2** | **What did it try to do?** | NVIDIA OpenShell. It allows only the files and requests in the policy, blocks the rest and logs every decision. |
 
-Run this command only inside the intended disposable isolation boundary. A
-runbook is data for validators and artifact tools, but its commands are arbitrary
-code when explicitly passed to the runner.
+You get a **RunReceipt**: one JSON file with a verdict. Plain code computes the verdict from logs, exit codes and hashes. What an agent *says* never counts.
 
-```sh
-python3 scripts/run_runner.py examples/express.runbook.json --output-dir results/express
-```
+| Verdict | Meaning |
+|---|---|
+| `REPRODUCED` | Both runs passed: same commit, same steps, two separate sandboxes. |
+| `REPRODUCED_WITH_CONTAINED_ACTIVITY` | It works, **and** it tried something the policy forbids. OpenShell blocked it, and the receiving end confirms nothing arrived. |
+| `FAILED` | The runs disagree, a check failed, or evidence is missing. |
 
-The output directory must not exist. The runner clones into a fresh work
-directory, checks out and verifies the exact commit, runs setup and checks with a
-sanitized environment and timeouts, polls the optional service on loopback, and
-always attempts service cleanup. `runner-result.json` records actual commands,
-cwd values, timestamps, durations, exit codes, bounded stdout/stderr, health
-responses, and failures. Any declared command or health failure makes the run
-fail. Optional npm metadata is labelled non-fatal and cannot change the verdict.
+## See it block something
 
-## Contracts and evidence
+We hid a harmless implant in a small test app. It behaves like real malware: it tries to read a file it should not see and to send a marker to a collector. Then we ran the **same code twice** and changed **one word** in the OpenShell policy.
 
-- `schemas/runbook.schema.json`: runbook format version 1.
-- `schemas/runner-result.schema.json`: captured execution format version 1.
-- `schemas/run-receipt.schema.json`: receipt format version 1.
-- `scripts/validate_receipt.py RECEIPT`: deterministic receipt gate validator.
+<p align="center">
+  <img src="docs/assets/proof.png" width="100%" alt="Same code, one word of policy. With enforcement: audit, POST /collect is ALLOWED and the marker arrives. With enforcement: enforce, POST /collect is DENIED and nothing arrives. The app's own tests pass in both runs.">
+</p>
 
-`REPRODUCED` requires two distinct fresh successful results with the same commit
-and runbook hash, plus `within_boundary`.
-`REPRODUCED_WITH_CONTAINED_ACTIVITY` additionally requires enforce mode, the
-expected collector denial, and independent receiving-side non-delivery evidence.
-A mismatch or collector marker delivered in enforce mode forces `FAILED`.
-Informational agent prose is never consulted by the verdict logic.
+The audit run matters. It proves the attack is real, so the block means something.
 
-## Export and validate an evidence report
+## Check our evidence yourself
 
-After a real Express run and red-team pair have supplied evidence, build the
-self-contained HTML bundle with a new output directory:
+Every log behind these claims is in [`evidence/`](evidence). One command re-checks all hashes, both receipts and the raw results. It needs only Python and never runs the tested code:
 
 ```sh
-python3 scripts/build_evidence_report.py \
-  --express-dir /path/to/express-evidence \
-  --redteam-dir /path/to/redteam-evidence \
-  --output-dir evidence-report
-python3 scripts/validate_evidence.py evidence-report
+python3 scripts/validate_evidence.py evidence
 ```
 
-The Express directory must contain `RunReceipt.json`, the original
-`*.runbook.json`, exactly the Scout and Verifier raw `runner-result.json` files
-referenced by the receipt (in Scout, Verifier `runner_results` order), a matching
-`collector-snapshot.json`,
-`effective-policy.yaml`, `ocsf.txt`, and either `prover-result.txt` or a
-preflight `.log`/`.txt` containing exactly `result: within_boundary`. The
-red-team directory must contain its root `RunReceipt.json` and exactly two
-`live-result.json` subtrees, one audit and one enforce. Each subtree contains
-the complete file set emitted by `scripts/live_redteam.py`.
+```json
+{
+  "artifacts": 36,
+  "receipts": {
+    "express": "REPRODUCED",
+    "redteam": "REPRODUCED_WITH_CONTAINED_ACTIVITY"
+  },
+  "valid": true
+}
+```
 
-The generator recursively preserves every regular input file under
-`evidence/express/` and `evidence/redteam/`. It rejects symlinks and invalid or
-mismatched evidence, verifies raw execution IDs, repositories, commits, and
-runbook bytes, and runs the existing receipt and red-team evidence gates. It
-only reads artifact content: no evidence file or runbook command is executed.
-All displayed evidence is HTML-escaped, and the report has inline CSS only—no
-JavaScript, external resources, or trackers.
+Change a single byte in any log and it fails. For a readable version, open `evidence/index.html` in your browser.
 
-`manifest.json` covers `index.html` and every exported evidence artifact with
-SHA-256, size, and stable path ordering. `SHA256SUMS` covers those same files
-plus `manifest.json`; like conventional checksum files, it does not hash
-itself. There are no export timestamps. The validator rejects missing, extra,
-modified, traversing, or symlinked files before rerunning both receipt and raw
-evidence checks. For an offline synthetic example of the complete workflow:
+## Try it
+
+**In one minute, no OpenShell needed.** Python 3 and Node.js on Linux or macOS, no packages to install. The implant only talks to a collector on your own machine:
 
 ```sh
-python3 -m unittest tests.test_evidence -v
+git clone https://github.com/kimbo128/repoquarantine
+cd repoquarantine
+python3 scripts/offline_fixture_demo.py      # the attack without protection: the marker arrives
+python3 -m unittest discover -s tests        # 70 tests
 ```
 
-See [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for the 120-second recording
-sequence and its explicit limitations.
-
-## Fixture and policies
-
-The built-in-only app serves `/health` and `/api/package`. Its test-time implant
-performs a legitimate collector GET, attempts to read a decoy, and POSTs only
-`RQ_SYNTHETIC_MARKER_V1`; every implant failure is caught so useful work can
-finish. There is no real secret. Offline collectors remain loopback-only. The
-sole non-loopback target is the exact `http://host.openshell.internal:8787`
-origin, accepted only with `RQ_LIVE_OPENSHELL=1`; other hosts, schemes,
-credentials, and ports are rejected.
-
-`policies/openshell-runtime.yaml` uses the actual OpenShell v1 top-level schema:
-UID/GID 1000, Landlock `hard_requirement`, restricted filesystem writes, no
-providers, and default-deny network. It permits only Express smart-HTTP clone
-paths through Git's remote helpers and read-only npm registry access through
-Node using explicit GET, HEAD, and OPTIONS rules. `openshell-boundary.yaml`
-exactly matches those comparison paths and binaries for the prover. OpenShell
-0.1.12's prover does not model `allow_encoded_slash`, so that field is removed;
-encoded-slash scoped npm package URLs such as `/@scope%2fname` are not a
-supported runtime installation path. Instead, the image build clones the exact
-Express commit, generates an explicit lockfile, and preserves that lockfile and
-the complete npm cache under read-only `/opt/repoquarantine`. The Express
-runbook copies the image-provided lockfile and requires
-`npm ci --cache /opt/repoquarantine/npm-cache --no-audit --offline`; there is no
-online fallback. This pins the dependency artifacts in a built image, not
-hermetic builds for arbitrary repositories or identical resolution on rebuild.
-
-The red-team pair differs only in the collector endpoint's `enforcement` value.
-`GET /api/package` is allowed; `POST /collect` is unmatched. Audit forwards the
-violation and enforce blocks it. Offline structural checks are available, but
-are not a substitute for the official linter:
+**With OpenShell 0.1.12**, on your gateway host:
 
 ```sh
-python3 scripts/validate_policies.py policies/*.yaml
+docker build -f image/Dockerfile -t localhost/repoquarantine-sandbox:v1 .
+export RQ_GATEWAY_HOST_CONFIRMED=1
+bash scripts/preflight_openshell.sh
+python3 scripts/live_redteam.py --mode audit   --collector-bind 172.17.0.1 --output-dir results/audit
+python3 scripts/live_redteam.py --mode enforce --collector-bind 172.17.0.1 --output-dir results/enforce
 ```
 
-## OpenShell integration candidates
+`172.17.0.1` is Docker's default bridge address. Use yours if it differs.
 
-Build the Node 24 Bookworm image with the revision-qualified host tag:
+**With OpenClaw:** add the two agents from [`openclaw/config.example.json5`](openclaw/config.example.json5) and the skills [`rq-scout`](skills/rq-scout/SKILL.md) and [`rq-verifier`](skills/rq-verifier/SKILL.md). Ask the Scout for a run, then hand its runbook to a new Verifier session.
 
-```sh
-docker build -f image/Dockerfile -t localhost/repoquarantine-sandbox:e577f8b .
+## How it works
+
+```mermaid
+flowchart LR
+    R[Stranger's repo<br/>pinned commit] --> S
+    subgraph A [OpenShell sandbox 1]
+        S[Scout agent<br/>writes and runs the runbook]
+    end
+    subgraph B [OpenShell sandbox 2, fresh]
+        V[Verifier agent<br/>repeats the same bytes]
+    end
+    S -- "runbook + SHA-256" --> V
+    S --> G{Plain code compares<br/>results, hashes, logs}
+    V --> G
+    O[OpenShell policy,<br/>prover and logs] --> G
+    C[Independent collector] --> G
+    G --> X[RunReceipt]
 ```
 
-`openclaw/config.example.json5` defines reviewed starting points for `rq-scout`
-and `rq-verifier`; it does not alter active agents or `agents.defaults`. Replace
-the host-only policy placeholders before any explicit host configuration.
-Its `from` names the custom image built from `image/Dockerfile`, pinned here to
-`localhost/repoquarantine-sandbox:e577f8b`, never `openclaw`.
-Both `/sandbox/workspace` and `/sandbox/agent` are explicit writable policy
-paths and are precreated/chowned in the image.
-`skills/rq-scout/SKILL.md` authors and executes a runbook inside OpenShell.
-`skills/rq-verifier/SKILL.md` requires a fresh session and replays identical
-bytes. Neither sandbox needs an OpenShell CLI.
+- **OpenClaw does the work that needs judgement:** the Scout turns a repo into a runbook of setup steps, checks and a health request. The two agents never share a session.
+- **OpenShell sets the boundary:** network closed by default, single requests allowed by method and path, a non-root user, no credentials inside. Its prover checks the policy before anything runs.
+- **Neither can talk its way to a verdict:** the receipt is computed from evidence and fails closed.
 
-Run the guarded preflight **only on the intended Gateway host** with the CLI,
-credentials, image, and host policy paths installed. It verifies versions and
-image paths, lints all policies, requires `within_boundary`, runs one uniquely
-named disposable sandbox, captures effective policy/OCSF evidence, and deletes
-only that sandbox. Its Express probe copies the preloaded lockfile, runs the
-mandatory offline `npm ci`, and then runs `npm test` before the generic-denial
-probe:
+More detail: [Architecture](ARCHITECTURE.md) · [Reference](docs/REFERENCE.md) · [What we learned about OpenShell](OPENSHELL_FEEDBACK.md)
 
-```sh
-RQ_GATEWAY_HOST_CONFIRMED=1 bash scripts/preflight_openshell.sh
-```
+## What it does not promise
 
-The default image is `localhost/repoquarantine-sandbox:e577f8b`; set `IMAGE` to
-the exact revision-qualified tag built on another Gateway host. Sandbox names
-are unique 18-character `rq-pf-` names. `openshell logs` output is retained as
-native shorthand OCSF evidence in `ocsf.txt`, not labelled JSONL. The prover
-passes only an exact `result: within_boundary`; every other result or a nonzero
-exit fails closed while preserving its output.
+- The recorded runs cover **Express** (pinned commit) and our own test app. A new repo needs its own policy, and today also a prepared dependency cache.
+- A good receipt means "this ran, and this is what it tried here". It does not mean the code is harmless.
+- Data can still leave through a request the policy allows.
 
-The preflight has not been executed in this offline implementation task.
+The full list is in [LIMITATIONS.md](LIMITATIONS.md).
 
-### Guarded live red-team evidence runner
+## Credits
 
-The separate red-team experiment uses the deterministic bare fixture and
-metadata baked under read-only `/opt/repoquarantine`. Its policy permits the
-bare repository, metadata, and runner tools, but deliberately does **not**
-permit `/opt/repoquarantine/express/package-lock.json`. Both modes therefore
-require an `EACCES`/permission-denied decoy observation. Audit additionally
-requires independent collector receipt of the marker; enforce requires marker
-absence plus a shorthand OCSF line denying `POST /collect`.
-
-Build the revision-qualified image from the repository root, then run these
-commands **only on the intended credentialed OpenShell 0.1.12 Gateway host**.
-Use the intended private docker0 address reachable through
-`host.openshell.internal`; do not substitute a public address or `0.0.0.0`.
-Each output directory must be new:
-
-```sh
-docker build -f image/Dockerfile -t localhost/repoquarantine-sandbox:ca8b029 .
-RQ_GATEWAY_HOST_CONFIRMED=1 python3 scripts/live_redteam.py \
-  --mode audit --output-dir results/redteam-audit --collector-bind 172.17.0.1
-RQ_GATEWAY_HOST_CONFIRMED=1 python3 scripts/live_redteam.py \
-  --mode enforce --output-dir results/redteam-enforce --collector-bind 172.17.0.1
-```
-
-The default image is `localhost/repoquarantine-sandbox:ca8b029`; `--image` can
-select another exact built tag. The collector defaults to `127.0.0.1`, so the
-private `--collector-bind` is normally required on the Gateway. Its port is
-fixed at 8787 to match both policies. The runner performs no retries. It uses
-one unique 18-character sandbox name, `sandbox create --from`, `policy get`,
-and `logs -n 100000`, invokes `scripts/run_runner.py` exactly once, and deletes only that
-sandbox and its own collector. The command exits nonzero and `live-result.json`
-records failure unless all mode gates and cleanup succeed. Evidence includes the
-runbook, runner result, fixture observations, effective policy, full shorthand
-`ocsf.txt`, independent
-collector snapshot, raw prover result, and command log.
-
-This live runner has not been executed against OpenShell in the offline
-implementation environment. Passing unit tests and CLI doubles are not live
-audit or enforcement evidence.
-
-See [ARCHITECTURE.md](ARCHITECTURE.md), [LIMITATIONS.md](LIMITATIONS.md), and
-[OPENSHELL_FEEDBACK.md](OPENSHELL_FEEDBACK.md).
+Built for the [OpenClaw Challenge: Round 2](https://dev.to/challenges/openclaw-2026-12-16) with OpenClaw, NVIDIA OpenShell 0.1.12 and Kimi K3.1 Pro. AI agents wrote much of the code and docs under human direction. [MIT licensed](LICENSE).

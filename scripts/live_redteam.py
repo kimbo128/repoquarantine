@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 from repoquarantine.collector import Collector
 
 
-DEFAULT_IMAGE = "localhost/repoquarantine-sandbox:ca8b029"
+DEFAULT_IMAGE = "localhost/repoquarantine-sandbox:v1"
 DEFAULT_BIND = "127.0.0.1"
 COLLECTOR_PORT = 8787
 NAME_RE = re.compile(r"^rq-rt-[0-9a-f]{12}$")

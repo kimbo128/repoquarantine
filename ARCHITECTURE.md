@@ -2,13 +2,13 @@
 
 ## Trust and execution boundaries
 
-The future Scout authors JSON only. The deterministic validator treats that JSON
+The Scout authors JSON only. The deterministic validator treats that JSON
 as data. The runner is the single component that intentionally turns declared
 command strings into subprocesses, and it belongs inside a fresh disposable
 OpenShell sandbox. Artifact validators and the receipt validator never execute
 runbook content.
 
-The future Verifier starts from a fresh checkout and no Scout process state. The
+The Verifier starts from a fresh checkout and no Scout process state. The
 runner creates a new output/work/home/tmp layout, uses an environment allowlist,
 clones without checking out, detaches the requested commit, and compares
 `rev-parse HEAD`. Setup and checks execute sequentially through `/bin/sh -c` with
@@ -41,6 +41,13 @@ a security boundary or a completed compatibility claim.
 The red-team files are identical except for the collector REST endpoint's
 `enforcement` value. Both allow only the legitimate `GET /api/package`;
 unmatched collector traffic, including `POST /collect`, is denied by the
-default-deny boundary. Audit should forward and observe delivery, whereas
-enforce should block it and retain collector non-delivery evidence. This is the
-intended experiment, not a report of a live run.
+default-deny boundary. Audit forwards and observes delivery, whereas enforce
+blocks it and retains collector non-delivery evidence.
+
+The recorded 2026-12-21 audit execution
+`3b2753ef-bc51-42a9-87ff-1ef74e40b766` observed `ALLOWED POST /collect`,
+independent collector `marker_received=true`, a denied decoy read, and passing
+useful checks. Enforce execution `2ac24b60-e636-4e3e-98a7-84d87e6ca396`
+observed an OpenShell OCSF `DENIED POST /collect`, `marker_received=false`, a
+denied decoy read, and passing useful checks and service health. The red-team
+receipt is valid with verdict `REPRODUCED_WITH_CONTAINED_ACTIVITY` and no errors.
