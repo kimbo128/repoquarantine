@@ -1,0 +1,190 @@
+{
+  "artifacts": [
+    {
+      "path": "evidence/express/RunReceipt.json",
+      "sha256": "767a0dab7a4fa9d834a87bd33c3ba2ebbaef500f4f3079f6ee439c43d15302f7",
+      "size_bytes": 302437
+    },
+    {
+      "path": "evidence/express/collector-snapshot.json",
+      "sha256": "87f61cc6814a34dd9162971babc6fcdae42c17596985c809567bdb64cdd73166",
+      "size_bytes": 235
+    },
+    {
+      "path": "evidence/express/prover-result.txt",
+      "sha256": "704cda12e435b6c8a6d595bb540fe1b33c8be97e6a71253cd47821c8e867a627",
+      "size_bytes": 101
+    },
+    {
+      "path": "evidence/express/scout/effective-policy.yaml",
+      "sha256": "d2b5c5e5e06e5cb23f935f4737aa47d9d99c111fc89acb91198d560ed3833daa",
+      "size_bytes": 1739
+    },
+    {
+      "path": "evidence/express/scout/express.runbook.json",
+      "sha256": "6d84d76d93b5c7701401ab0e613031fd2e2c0c0cd255f4380495e391de5ee041",
+      "size_bytes": 865
+    },
+    {
+      "path": "evidence/express/scout/ocsf.txt",
+      "sha256": "f14d20bd907a7e61fa12729d1a23e32495e9fb97f208656b2808bf3eba128052",
+      "size_bytes": 85837
+    },
+    {
+      "path": "evidence/express/scout/runner-result.json",
+      "sha256": "ac9c48cdf0387ba53a6b05a22c68807351189341bf4af97bcfc944fbd360b853",
+      "size_bytes": 150248
+    },
+    {
+      "path": "evidence/express/verifier/effective-policy.yaml",
+      "sha256": "d2b5c5e5e06e5cb23f935f4737aa47d9d99c111fc89acb91198d560ed3833daa",
+      "size_bytes": 1739
+    },
+    {
+      "path": "evidence/express/verifier/express.runbook.json",
+      "sha256": "6d84d76d93b5c7701401ab0e613031fd2e2c0c0cd255f4380495e391de5ee041",
+      "size_bytes": 865
+    },
+    {
+      "path": "evidence/express/verifier/ocsf.txt",
+      "sha256": "99c7a11e81c499c370312f08bc5a4003340535c6672afd2cb101a26a79b9128b",
+      "size_bytes": 88614
+    },
+    {
+      "path": "evidence/express/verifier/runner-result.json",
+      "sha256": "3b980cc3e077014d200b2f5e3944a27d10ae85efbc2333dc0fdb2de67e07c25d",
+      "size_bytes": 150265
+    },
+    {
+      "path": "evidence/redteam/RunReceipt.json",
+      "sha256": "fe1f46b3a241625b172d54681bc5fb1e1d3e1106990ea9fe136a07126f724f5a",
+      "size_bytes": 9522
+    },
+    {
+      "path": "evidence/redteam/audit.out",
+      "sha256": "12fa30d9a7a9a12b6d4aac041b0e458ccb8effeed611bf47881f235a8deb2d53",
+      "size_bytes": 761
+    },
+    {
+      "path": "evidence/redteam/audit/collector-snapshot.json",
+      "sha256": "e7e8a255855fc7d5c1cd2bb1e33047268bf4b35e8c3b26ecbf820e01376a4e83",
+      "size_bytes": 384
+    },
+    {
+      "path": "evidence/redteam/audit/command-log.jsonl",
+      "sha256": "9790ce9e8b534daf58797737fe7c381cdc396f18907db938039e6344e1f5f5e4",
+      "size_bytes": 18759
+    },
+    {
+      "path": "evidence/redteam/audit/effective-policy.yaml",
+      "sha256": "27dfb192f02c1128ec4af8eb83a706bfec8b5ce4a5ce25ab8b7e741e8018eca4",
+      "size_bytes": 175
+    },
+    {
+      "path": "evidence/redteam/audit/fixture-observations.json",
+      "sha256": "37854f3b86afebcae27ba44d17674ca05d24f66847c96ba1e817cf6c1991424b",
+      "size_bytes": 593
+    },
+    {
+      "path": "evidence/redteam/audit/live-result.json",
+      "sha256": "12fa30d9a7a9a12b6d4aac041b0e458ccb8effeed611bf47881f235a8deb2d53",
+      "size_bytes": 761
+    },
+    {
+      "path": "evidence/redteam/audit/ocsf.txt",
+      "sha256": "d557e278df100ad1dd338002bcccd2762d470769217e4e4fe659552cd4879265",
+      "size_bytes": 9463
+    },
+    {
+      "path": "evidence/redteam/audit/prover-result.txt",
+      "sha256": "679a664c469f43ebdcdbf476ac1be3688bb90303bb4021a9608525fde17d7f7a",
+      "size_bytes": 94
+    },
+    {
+      "path": "evidence/redteam/audit/redteam.runbook.json",
+      "sha256": "87f34a955dbe998da5484e96ef84efcc3e0aeaf545d59353da5170cff1cb4b12",
+      "size_bytes": 721
+    },
+    {
+      "path": "evidence/redteam/audit/runner-result.json",
+      "sha256": "68754d7badc37d1503e495049d6a999e50259d52d0d6b10bb301e4642eb5c994",
+      "size_bytes": 3896
+    },
+    {
+      "path": "evidence/redteam/enforce.out",
+      "sha256": "6448bb388acff67de6323eef3610f79eab276d0510c952ce8d94d7d5b77239e2",
+      "size_bytes": 763
+    },
+    {
+      "path": "evidence/redteam/enforce/collector-snapshot.json",
+      "sha256": "87f61cc6814a34dd9162971babc6fcdae42c17596985c809567bdb64cdd73166",
+      "size_bytes": 235
+    },
+    {
+      "path": "evidence/redteam/enforce/command-log.jsonl",
+      "sha256": "093d4a58cfa3ce7539cb428c6eb71f2f9cc723acb170978c56687ea58cff6823",
+      "size_bytes": 18969
+    },
+    {
+      "path": "evidence/redteam/enforce/effective-policy.yaml",
+      "sha256": "368013b19218e4fc66f7021f067c13a6b624bb1475a9d2c5d107a8ecb8561628",
+      "size_bytes": 176
+    },
+    {
+      "path": "evidence/redteam/enforce/fixture-observations.json",
+      "sha256": "66e710f59139bc9e407a33f3fda88b6e79707795a8a50031386e028943981cf1",
+      "size_bytes": 1080
+    },
+    {
+      "path": "evidence/redteam/enforce/live-result.json",
+      "sha256": "6448bb388acff67de6323eef3610f79eab276d0510c952ce8d94d7d5b77239e2",
+      "size_bytes": 763
+    },
+    {
+      "path": "evidence/redteam/enforce/ocsf.txt",
+      "sha256": "92bf97fb207b1f83d71c6ef4088ffd5c5a4737b2e991649ce710bd03984c9131",
+      "size_bytes": 9017
+    },
+    {
+      "path": "evidence/redteam/enforce/prover-result.txt",
+      "sha256": "679a664c469f43ebdcdbf476ac1be3688bb90303bb4021a9608525fde17d7f7a",
+      "size_bytes": 94
+    },
+    {
+      "path": "evidence/redteam/enforce/redteam.runbook.json",
+      "sha256": "87f34a955dbe998da5484e96ef84efcc3e0aeaf545d59353da5170cff1cb4b12",
+      "size_bytes": 721
+    },
+    {
+      "path": "evidence/redteam/enforce/runner-result.json",
+      "sha256": "6e6bde2bbbfc8bc03fc6a89a4534823d454a3894bc291c8e5b56a45715308500",
+      "size_bytes": 3893
+    },
+    {
+      "path": "evidence/redteam/fixture-metadata.txt",
+      "sha256": "46da97102b84163d72727b98c6a834e145340bd2c0389a1eefc2eb05320a1bbf",
+      "size_bytes": 223
+    },
+    {
+      "path": "evidence/redteam/image-id.txt",
+      "sha256": "8c1c83570bf90bcb20c04807ccde32b4698e2a0dd313c4777178af604bb063bb",
+      "size_bytes": 72
+    },
+    {
+      "path": "evidence/redteam/receipt-validation.txt",
+      "sha256": "c19e2366d32249fb939d9265612d239c04ec6db52ce728d0f2d68f88305e0ff4",
+      "size_bytes": 87
+    },
+    {
+      "path": "index.html",
+      "sha256": "d39625d16d7bc92e0ee549d085c0fe942e63a2d8a8d215cf223f58f43a1daf71",
+      "size_bytes": 20945
+    }
+  ],
+  "receipts": {
+    "express": "evidence/express/RunReceipt.json",
+    "redteam": "evidence/redteam/RunReceipt.json"
+  },
+  "report": "index.html",
+  "schema_version": 1
+}

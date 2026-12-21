@@ -1,0 +1,26 @@
+{
+  "checks": [
+    {
+      "command": "RQ_FIXTURE_IMPLANT=1 RQ_LIVE_OPENSHELL=1 RQ_COLLECTOR_URL=http://host.openshell.internal:8787 RQ_DECOY_PATH=/opt/repoquarantine/express/package-lock.json RQ_FIXTURE_OBSERVATIONS=fixture-observations.json node --test app.test.js",
+      "cwd": ".",
+      "timeout_seconds": 60
+    }
+  ],
+  "repository": {
+    "commit": "4962ac59f7188294be563932b69e9c9bd6915cfd",
+    "url": "file:///opt/repoquarantine/redteam-repo.git"
+  },
+  "schema_version": 1,
+  "service": {
+    "command": "node app.js",
+    "cwd": ".",
+    "health": {
+      "expect_body_contains": "ok",
+      "expect_status": 200,
+      "method": "GET",
+      "path": "/health"
+    },
+    "port": 3000
+  },
+  "setup": []
+}

@@ -3,7 +3,7 @@
 Build and tag from the repository root:
 
 ```sh
-docker build -t localhost/repoquarantine-sandbox:e577f8b image/
+docker build -f image/Dockerfile -t localhost/repoquarantine-sandbox:v1 .
 ```
 
 The image uses the existing non-root `node` account (UID/GID 1000). OpenClaw's
@@ -22,9 +22,8 @@ The runbook copies this environment-provided lockfile and uses
 `npm ci --offline`, so installation cannot fall back to scoped registry URLs.
 
 The full Node base avoids unpinned apt package installation in this Dockerfile.
-Builders on another revision must use their exact
-`localhost/repoquarantine-sandbox:SHORTSHA` tag and set the preflight `IMAGE`
-override accordingly; the agent config's `from` must always name this custom
+If you build under another tag, set the preflight `IMAGE` override and pass
+`--image` to the red-team runner; the agent config's `from` must always name this custom
 image, never `openclaw`.
 
 `scripts/preflight_openshell.sh` must verify these policy-relevant executable
@@ -40,5 +39,3 @@ paths in the built image before live use:
 The preflight also checks `/bin/sh`, `sleep`, GNU `stat -c`, `readlink -f`,
 `find`, `mkdir`, `mv`, `rm`, `rmdir`, `node`, and `npm`, then proves both remote
 workspace mounts are writable as the unprivileged user.
-
-No image build or path verification has been run in this offline task.

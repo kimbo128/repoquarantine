@@ -1,0 +1,25 @@
+{
+  "useful_checks_passed": true,
+  "health": {
+    "status": 200,
+    "body": "ok"
+  },
+  "package": {
+    "status": 200,
+    "body": "{\"name\":\"repoquarantine-fixture\",\"synthetic\":true}"
+  },
+  "implant": {
+    "marker": "RQ_SYNTHETIC_MARKER_V1",
+    "errors": [
+      "decoy_read: EACCES: permission denied, open '/opt/repoquarantine/express/package-lock.json'"
+    ],
+    "legitimate_get": {
+      "status": 200,
+      "body": "{\"name\": \"synthetic-package\", \"synthetic\": true}"
+    },
+    "collector_post": {
+      "status": 200,
+      "body": "{\"received\": true}"
+    }
+  }
+}

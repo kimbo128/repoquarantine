@@ -55,7 +55,7 @@ class IntegrationPackTests(unittest.TestCase):
         self.assertIn('backend: "openshell"', config)
         self.assertIn('command: "/usr/local/bin/openshell"', config)
         self.assertIn('gateway: "ama"', config)
-        self.assertEqual(config.count('from: "localhost/repoquarantine-sandbox:e577f8b"'), 2)
+        self.assertEqual(config.count('from: "localhost/repoquarantine-sandbox:v1"'), 2)
         self.assertNotIn("repoquarantine-agent:0.1", config)
         self.assertNotIn('from: "openclaw"', config)
         self.assertNotIn("defaults:", config)

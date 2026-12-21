@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Run ONLY on the Gateway container/host with OpenShell credentials.
-# This script is an integration candidate and has not been live-tested here.
+# Live-tested with OpenShell 0.1.12 on 2026-12-21.
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 OPENSHELL_BIN=${OPENSHELL_BIN:-openshell}
 PROVER_BIN=${PROVER_BIN:-openshell-prover}
-IMAGE=${IMAGE:-localhost/repoquarantine-sandbox:e577f8b}
+IMAGE=${IMAGE:-localhost/repoquarantine-sandbox:v1}
 
 fail() {
   printf 'preflight failed: %s\n' "$*" >&2

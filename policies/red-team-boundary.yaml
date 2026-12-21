@@ -1,4 +1,4 @@
-# Maximum prover boundary for the harmless red-team experiment; NOT LIVE-TESTED.
+# Maximum prover boundary for the harmless red-team experiment. Used in the recorded runs of 2026-12-21.
 # Filesystem paths and binaries exactly match red-team-enforce.yaml.
 version: 1
 filesystem_policy:

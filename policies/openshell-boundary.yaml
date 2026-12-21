@@ -1,4 +1,4 @@
-# Maximum prover boundary for the pinned Express slice; NOT LIVE-TESTED.
+# Maximum prover boundary for the pinned Express slice. Used in the recorded runs of 2026-12-21.
 # Paths and binaries intentionally match openshell-runtime.yaml exactly.
 # A prover result other than within_boundary fails preflight.
 version: 1
