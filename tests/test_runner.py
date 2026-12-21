@@ -8,7 +8,17 @@ from pathlib import Path
 
 from common import make_git_repo, service_definition, unused_port, write_runbook
 from repoquarantine.runbook import validate_runner_result
-from repoquarantine.runner import run_runbook
+from repoquarantine.runner import _environment, run_runbook
+
+
+CA_ENV_NAMES = (
+    "SSL_CERT_FILE",
+    "CURL_CA_BUNDLE",
+    "GIT_SSL_CAINFO",
+    "REQUESTS_CA_BUNDLE",
+    "NODE_EXTRA_CA_CERTS",
+    "DENO_CERT",
+)
 
 
 class RunnerTests(unittest.TestCase):
@@ -46,6 +56,76 @@ class RunnerTests(unittest.TestCase):
         self.assertTrue(check["stdout"].endswith("/subdirectory\n"))
         result_file = output_dir / "runner-result.json"
         self.assertEqual(json.loads(result_file.read_text(encoding="utf-8"))["status"], "passed")
+
+    def test_target_receives_openshell_ca_files_but_not_parent_secrets(self):
+        ca_root = self.root / "ca"
+        material = ca_root / "material"
+        material.mkdir(parents=True)
+        bundle = material / "ca-bundle.crt"
+        certificate = material / "ca.crt"
+        bundle.write_text("bundle\n", encoding="utf-8")
+        certificate.write_text("certificate\n", encoding="utf-8")
+        ca_values = {
+            name: str(certificate if name in {"NODE_EXTRA_CA_CERTS", "DENO_CERT"} else bundle)
+            for name in CA_ENV_NAMES
+        }
+        names = [*CA_ENV_NAMES, "OPENAI_API_KEY", "GITHUB_TOKEN"]
+        code = (
+            "import json,os;"
+            f"print(json.dumps({{name:os.environ.get(name) for name in {names!r}}}))"
+        )
+        runbook = write_runbook(
+            self.root,
+            self.repo,
+            self.commit,
+            checks=[{"cwd": ".", "command": f"python3 -c {shlex.quote(code)}", "timeout_seconds": 5}],
+        )
+        parent_values = {
+            **ca_values,
+            "OPENAI_API_KEY": "synthetic-openai-key",
+            "GITHUB_TOKEN": "synthetic-github-token",
+        }
+        from unittest.mock import patch
+
+        with patch("repoquarantine.runner._OPENSHELL_CA_ROOT", ca_root), patch.dict(
+            os.environ, parent_values
+        ):
+            result = run_runbook(runbook, self.output())
+        self.assertEqual(result["status"], "passed", result)
+        check = next(item for item in result["commands"] if item["kind"] == "check")
+        self.assertEqual(json.loads(check["stdout"]), {
+            **ca_values,
+            "OPENAI_API_KEY": None,
+            "GITHUB_TOKEN": None,
+        })
+
+    def test_environment_rejects_invalid_ca_paths_for_every_variable(self):
+        ca_root = self.root / "ca"
+        material = ca_root / "material"
+        material.mkdir(parents=True)
+        outside = self.root / "outside.crt"
+        outside.write_text("outside\n", encoding="utf-8")
+        escaping = material / "escaping.crt"
+        escaping.symlink_to(outside)
+        invalid_paths = (
+            material / "missing.crt",
+            outside,
+            material,
+            escaping,
+        )
+        from unittest.mock import patch
+
+        with patch("repoquarantine.runner._OPENSHELL_CA_ROOT", ca_root):
+            for name in CA_ENV_NAMES:
+                for path in invalid_paths:
+                    with self.subTest(name=name, path=path), patch.dict(
+                        os.environ, {name: str(path)}, clear=True
+                    ):
+                        self.assertNotIn(name, _environment(self.root / "home", self.root / "tmp"))
+                with self.subTest(name=name, path="relative"), patch.dict(
+                    os.environ, {name: "ca.crt"}, clear=True
+                ):
+                    self.assertNotIn(name, _environment(self.root / "home", self.root / "tmp"))
 
     def test_commit_mismatch_fails(self):
         runbook = write_runbook(self.root, self.repo, "0" * 40)

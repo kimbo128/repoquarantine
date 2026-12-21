@@ -20,6 +20,15 @@ from repoquarantine.runbook import ValidationError, load_json, validate_runbook
 
 
 DEFAULT_LOG_LIMIT = 64 * 1024
+_OPENSHELL_CA_ROOT = Path("/run/openshell-supervisor-ca")
+_OPENSHELL_CA_ENV_NAMES = (
+    "SSL_CERT_FILE",
+    "CURL_CA_BUNDLE",
+    "GIT_SSL_CAINFO",
+    "REQUESTS_CA_BUNDLE",
+    "NODE_EXTRA_CA_CERTS",
+    "DENO_CERT",
+)
 
 
 def _timestamp():
@@ -227,7 +236,7 @@ class _RunFailure(Exception):
 
 
 def _environment(home, temporary):
-    return {
+    environment = {
         "PATH": "/usr/local/bin:/usr/bin:/bin",
         "HOME": str(home),
         "TMPDIR": str(temporary),
@@ -237,6 +246,26 @@ def _environment(home, temporary):
         "NO_COLOR": "1",
         "GIT_CONFIG_NOSYSTEM": "1",
     }
+    try:
+        ca_root = _OPENSHELL_CA_ROOT.resolve(strict=True)
+    except (OSError, RuntimeError):
+        return environment
+    for name in _OPENSHELL_CA_ENV_NAMES:
+        value = os.environ.get(name)
+        if value is None:
+            continue
+        try:
+            path = Path(value)
+            if not path.is_absolute():
+                continue
+            resolved = path.resolve(strict=True)
+            resolved.relative_to(ca_root)
+            if not resolved.is_file():
+                continue
+        except (OSError, RuntimeError, ValueError):
+            continue
+        environment[name] = value
+    return environment
 
 
 def _display_command(argv):
