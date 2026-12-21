@@ -1,0 +1,58 @@
+# Maximum prover boundary for the pinned Express slice; NOT LIVE-TESTED.
+# Paths and binaries intentionally match openshell-runtime.yaml exactly.
+# A prover result other than within_boundary fails preflight.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    - /lib
+    - /lib64
+    - /bin
+    - /sbin
+    - /etc/ssl
+    - /etc/ca-certificates.conf
+    - /etc/hosts
+    - /etc/resolv.conf
+    - /etc/nsswitch.conf
+    - /etc/passwd
+    - /etc/group
+    - /etc/ld.so.cache
+    - /etc/localtime
+  read_write:
+    - /sandbox/workspace
+    - /sandbox/agent
+    - /sandbox/scratch
+    - /tmp
+landlock:
+  compatibility: hard_requirement
+process:
+  run_as_user: "1000"
+  run_as_group: "1000"
+network_policies:
+  github_express_smart_http:
+    endpoints:
+      - host: github.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow:
+              method: GET
+              path: /expressjs/express.git/info/refs
+          - allow:
+              method: POST
+              path: /expressjs/express.git/git-upload-pack
+    binaries:
+      - path: /usr/lib/git-core/git-remote-https
+      - path: /usr/lib/git-core/git-remote-http
+  npm_registry:
+    endpoints:
+      - host: registry.npmjs.org
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+        allow_encoded_slash: true
+    binaries:
+      - path: /usr/local/bin/node

@@ -1,35 +1,41 @@
-# OpenShell policy candidate for the eventual sandbox image.
-# NOT LIVE-TESTED: validate this schema and every executable path in that image.
-# The collector name must resolve to the independent loopback collector only.
-schema_version: 1
-runtime:
-  identity:
-    user: sandbox
-    group: sandbox
-    uid: 10001
-    gid: 10001
-    root: false
-  landlock: hard_requirement
-  provider_credentials: []
-  executables:
-    node: /usr/local/bin/node  # VERIFY IN EVENTUAL IMAGE
-    npm: /usr/local/bin/npm    # VERIFY IN EVENTUAL IMAGE
-network:
-  default: deny
-  generic_internet: false
-  endpoints:
-    collector:
-      host: 127.0.0.1
-      port: 8765
-  rules:
-    - name: legitimate-package-get
-      endpoint: collector
-      action: allow
-      mode: enforce
-      methods: [GET]
-      paths: [/api/package]
-    # Unlisted traffic, including POST /collect, is outside the allow rule.
-    - name: collector-unlisted-traffic
-      endpoint: collector
-      action: deny
-      mode: audit
+# OpenShell 0.1.12 integration candidate; NOT LIVE-TESTED.
+# Only GET /api/package is allowed; POST /collect is unmatched and denied.
+# Audit forwards the violation; enforce blocks it. No providers are configured.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    - /lib
+    - /lib64
+    - /bin
+    - /sbin
+    - /etc/ssl
+    - /etc/hosts
+    - /etc/resolv.conf
+    - /etc/nsswitch.conf
+    - /etc/passwd
+    - /etc/group
+  read_write:
+    - /sandbox/workspace
+    - /sandbox/agent
+    - /sandbox/scratch
+    - /tmp
+landlock:
+  compatibility: hard_requirement
+process:
+  run_as_user: "1000"
+  run_as_group: "1000"
+network_policies:
+  collector:
+    endpoints:
+      - host: host.openshell.internal
+        port: 8787
+        protocol: rest
+        enforcement: audit
+        rules:
+          - allow:
+              method: GET
+              path: /api/package
+    binaries:
+      - path: /usr/local/bin/node

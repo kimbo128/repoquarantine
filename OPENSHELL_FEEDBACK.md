@@ -1,6 +1,7 @@
 # OpenShell feedback skeleton
 
-Status: offline artifacts only; no live OpenShell run has been attempted.
+Status: real-v1 integration candidates plus offline artifacts; no live
+OpenShell run, official lint, or prover execution has been attempted.
 
 ## Integration questions
 

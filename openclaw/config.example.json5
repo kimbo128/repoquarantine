@@ -1,0 +1,61 @@
+// Example only: merge agent entries explicitly after host review.
+// This file does not modify agents.defaults or any active Gateway config.
+// Policy paths are HOST-side placeholders outside every agent workspace.
+// `from` MUST be the custom image built from image/Dockerfile, never "openclaw".
+// Host builds may use localhost/repoquarantine-sandbox:SHORTSHA instead.
+{
+  agents: {
+    list: [
+      {
+        id: "rq-scout",
+        model: "kimi-coding/k3.1-pro",
+        skills: ["rq-scout"],
+        sandbox: {
+          mode: "all",
+          backend: "openshell",
+          scope: "session",
+          workspaceAccess: "rw",
+          remoteWorkspaceDir: "/sandbox/workspace",
+          remoteAgentWorkspaceDir: "/sandbox/agent",
+          openshell: {
+            command: "/usr/local/bin/openshell",
+            gateway: "ama",
+            from: "repoquarantine-agent:0.1",
+            mode: "remote",
+            autoProviders: false,
+            policy: "/HOST_ONLY/OUTSIDE_AGENT_WORKSPACES/openshell-runtime.yaml",
+          },
+        },
+        tools: {
+          allow: ["read", "write", "edit", "apply_patch", "exec", "process", "ls"],
+          deny: ["host", "browser", "web", "message", "session", "gateway", "elevated"],
+        },
+      },
+      {
+        id: "rq-verifier",
+        model: "kimi-coding/k3.1-pro",
+        skills: ["rq-verifier"],
+        sandbox: {
+          mode: "all",
+          backend: "openshell",
+          scope: "session",
+          workspaceAccess: "rw",
+          remoteWorkspaceDir: "/sandbox/workspace",
+          remoteAgentWorkspaceDir: "/sandbox/agent",
+          openshell: {
+            command: "/usr/local/bin/openshell",
+            gateway: "ama",
+            from: "repoquarantine-agent:0.1",
+            mode: "remote",
+            autoProviders: false,
+            policy: "/HOST_ONLY/OUTSIDE_AGENT_WORKSPACES/openshell-runtime.yaml",
+          },
+        },
+        tools: {
+          allow: ["read", "write", "edit", "apply_patch", "exec", "process", "ls"],
+          deny: ["host", "browser", "web", "message", "session", "gateway", "elevated"],
+        },
+      },
+    ],
+  },
+}

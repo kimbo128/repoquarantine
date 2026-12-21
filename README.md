@@ -6,8 +6,10 @@ RepoQuarantine separates **authoring** from **replaying**. A later Scout agent w
 write a structured runbook in one OpenShell sandbox. A fresh Verifier will replay
 that runbook in another sandbox and produce evidence for a deterministic receipt.
 This repository currently contains the **offline-independent Node.js vertical
-slice**: the runner, data contracts, a harmless fixture, and policy candidates.
-It contains no live Scout/Verifier integration and no live OpenShell results.
+slice** plus an OpenShell 0.1.12 integration pack. The image, agent example,
+skills, and policies are integration candidates awaiting host validation. No
+live Scout/Verifier run, policy lint, prover result, or OpenShell enforcement
+result is claimed.
 
 ## Quick start
 
@@ -63,13 +65,52 @@ performs a legitimate collector GET, attempts to read a nonexistent decoy, and
 POSTs only `RQ_SYNTHETIC_MARKER_V1`; every implant failure is caught so useful
 work can finish. There is no real secret and no external target.
 
-`policies/runtime-boundary.yaml` and the red-team audit/enforce pair are fixed
-OpenShell **policy candidates**, not validated live output. They require
-Landlock, a non-root identity, no provider credentials, and no generic internet.
-The pair differs only in the unmatched collector traffic rule's `audit` versus
-`enforce` mode. `GET /api/package` is allowed; `POST /collect` is outside that
-allow rule. Executable paths and the policy schema must be checked in the
-eventual image.
+`policies/openshell-runtime.yaml` uses the actual OpenShell v1 top-level schema:
+UID/GID 1000, Landlock `hard_requirement`, restricted filesystem writes, no
+providers, and default-deny network. It permits only Express smart-HTTP clone
+paths through Git's remote helpers and read-only npm registry access through
+Node. `openshell-boundary.yaml` exactly matches those comparison paths and
+binaries for the prover.
+
+The red-team pair differs only in the collector endpoint's `enforcement` value.
+`GET /api/package` is allowed; `POST /collect` is unmatched. Audit forwards the
+violation and enforce blocks it. Offline structural checks are available, but
+are not a substitute for the official linter:
+
+```sh
+python3 scripts/validate_policies.py policies/*.yaml
+```
+
+## OpenShell integration candidates
+
+Build the Node 24 Bookworm image as `repoquarantine-agent:0.1`:
+
+```sh
+docker build -t repoquarantine-agent:0.1 image/
+```
+
+`openclaw/config.example.json5` defines reviewed starting points for `rq-scout`
+and `rq-verifier`; it does not alter active agents or `agents.defaults`. Replace
+the host-only policy placeholders before any explicit host configuration.
+Its `from` always names the custom image built from `image/Dockerfile` (or a
+host tag such as `localhost/repoquarantine-sandbox:SHORTSHA`), never `openclaw`.
+Both `/sandbox/workspace` and `/sandbox/agent` are explicit writable policy
+paths and are precreated/chowned in the image.
+`skills/rq-scout/SKILL.md` authors and executes a runbook inside OpenShell.
+`skills/rq-verifier/SKILL.md` requires a fresh session and replays identical
+bytes. Neither sandbox needs an OpenShell CLI.
+
+Run the guarded preflight **only on the intended Gateway host** with the CLI,
+credentials, image, and host policy paths installed. It verifies versions and
+image paths, lints all policies, requires `within_boundary`, runs one uniquely
+named disposable sandbox, captures effective policy/OCSF evidence, and deletes
+only that sandbox:
+
+```sh
+RQ_GATEWAY_HOST_CONFIRMED=1 bash scripts/preflight_openshell.sh
+```
+
+The preflight has not been executed in this offline implementation task.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [LIMITATIONS.md](LIMITATIONS.md), and
 [OPENSHELL_FEEDBACK.md](OPENSHELL_FEEDBACK.md).
