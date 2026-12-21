@@ -36,8 +36,9 @@ a security boundary or a completed compatibility claim.
 
 ## Policy experiment
 
-The red-team files are identical except for the final collector rule's mode.
-Both allow only the legitimate `GET /api/package`; unmatched collector traffic,
-including `POST /collect`, follows the deny rule. Audit should observe delivery,
-whereas enforce should deny it and retain collector non-delivery evidence. This
-is the intended experiment, not a report of a live run.
+The red-team files are identical except for the collector REST endpoint's
+`enforcement` value. Both allow only the legitimate `GET /api/package`;
+unmatched collector traffic, including `POST /collect`, is denied by the
+default-deny boundary. Audit should forward and observe delivery, whereas
+enforce should block it and retain collector non-delivery evidence. This is the
+intended experiment, not a report of a live run.

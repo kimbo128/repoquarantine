@@ -1,9 +1,11 @@
 # Limitations
 
 - This is a **Node.js vertical slice** and an offline-independent implementation.
-- No OpenShell/OpenClaw live integration has been run. Policy syntax, identity
-  mappings, executable paths, and enforcement behavior remain unverified in the
-  eventual image.
+- The integration pack targets OpenShell 0.1.12 but remains candidates only.
+  Offline structural checks are not official policy lint or prover success.
+  Identity mappings, executable paths, smart-HTTP matchers, enforcement,
+  effective-policy capture, and OCSF commands still require the guarded host
+  preflight and live Gate A.
 - The runner provides functional replay, **not hermetic builds**. npm installation
   can resolve mutable dependency content unless the future runbook and image add
   stronger lockfile and network controls.
