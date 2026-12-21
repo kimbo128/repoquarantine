@@ -46,6 +46,7 @@
           "duration_seconds": {"type": "number", "minimum": 0},
           "exit_code": {"type": ["integer", "null"]},
           "timed_out": {"type": "boolean"},
+          "background_descendants": {"type": "boolean"},
           "stdout": {"type": "string"},
           "stderr": {"type": "string"},
           "stdout_truncated": {"type": "boolean"},

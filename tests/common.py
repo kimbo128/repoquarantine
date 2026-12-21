@@ -44,7 +44,7 @@ def unused_port():
 
 def service_definition(port, body="expected-health"):
     code = (
-        "from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer;"
+        "from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer;\n"
         "class H(BaseHTTPRequestHandler):\n"
         " def do_GET(self):\n"
         f"  payload={body!r}.encode();self.send_response(200);"

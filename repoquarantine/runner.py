@@ -2,11 +2,13 @@
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import signal
 import subprocess
-import threading
+import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -24,40 +26,59 @@ def _timestamp():
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-class _StreamCapture:
-    def __init__(self, stream, limit):
-        self.stream = stream
-        self.limit = limit
-        self.data = bytearray()
-        self.truncated = False
-        self.thread = threading.Thread(target=self._read, daemon=True)
-        self.thread.start()
+def _descendants(root):
+    processes = {}
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            stat = (entry / "stat").read_text(encoding="utf-8")
+            fields = stat[stat.rfind(")") + 2 :].split()
+            processes[int(entry.name)] = (int(fields[1]), fields[0])
+        except (OSError, IndexError, ValueError):
+            continue
+    found = {}
+    pending = [(root, 0)]
+    while pending:
+        parent, depth = pending.pop()
+        for pid, (ppid, state) in processes.items():
+            if ppid == parent and pid not in found:
+                found[pid] = (depth + 1, state)
+                pending.append((pid, depth + 1))
+    return found
 
-    def _read(self):
-        while True:
-            chunk = self.stream.read(8192)
-            if not chunk:
-                break
-            remaining = self.limit - len(self.data)
-            if remaining > 0:
-                self.data.extend(chunk[:remaining])
-            if len(chunk) > remaining:
-                self.truncated = True
-        self.stream.close()
 
-    def finish(self):
-        self.thread.join()
-        return self.data.decode("utf-8", errors="replace"), self.truncated
+def _living_descendants(root):
+    return {pid: depth for pid, (depth, state) in _descendants(root).items() if state != "Z"}
+
+
+def _signal_descendants(root, sig):
+    descendants = _descendants(root)
+    for pid, (depth, state) in sorted(descendants.items(), key=lambda item: item[1][0], reverse=True):
+        if state == "Z":
+            continue
+        try:
+            os.kill(pid, sig)
+        except ProcessLookupError:
+            pass
 
 
 class _Process:
     def __init__(self, argv, cwd, env, log_limit):
-        self.argv = argv
-        self.cwd = str(cwd)
+        self.log_limit = log_limit
         self.started_at = _timestamp()
         self.monotonic = time.monotonic()
+        self.timed_out = False
+        self.background_descendants = False
+        self.control = tempfile.TemporaryDirectory(prefix="repoquarantine-process-")
+        control = Path(self.control.name)
+        self.status_path = control / "status.json"
+        self.stdout_path = control / "stdout"
+        self.stderr_path = control / "stderr"
+        supervisor = Path(__file__).with_name("process_supervisor.py")
         self.popen = subprocess.Popen(
-            argv,
+            [sys.executable, str(supervisor), str(self.status_path), str(self.stdout_path),
+             str(self.stderr_path), "--", *argv],
             cwd=cwd,
             env=env,
             stdin=subprocess.DEVNULL,
@@ -65,48 +86,126 @@ class _Process:
             stderr=subprocess.PIPE,
             start_new_session=True,
         )
-        self.stdout = _StreamCapture(self.popen.stdout, log_limit)
-        self.stderr = _StreamCapture(self.popen.stderr, log_limit)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            status = self._status()
+            if status.get("target_pid") is not None:
+                return
+            if status.get("launch_error") or self.popen.poll() is not None:
+                self._stop_supervisor()
+                self.control.cleanup()
+                raise OSError(status.get("launch_error") or "process supervisor exited during launch")
+            time.sleep(0.005)
+        self.terminate()
+        self.control.cleanup()
+        raise OSError("process supervisor launch timed out")
+
+    def _status(self):
+        try:
+            return json.loads(self.status_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
+
+    def _wait_for_target_status(self, timeout=1):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            status = self._status()
+            if status.get("target_exit_code") is not None:
+                return status
+            time.sleep(0.005)
+        return self._status()
+
+    def _kill_and_reap_descendants(self, timeout=1):
+        deadline = time.monotonic() + timeout
+        while True:
+            _signal_descendants(self.popen.pid, signal.SIGKILL)
+            if not _living_descendants(self.popen.pid) or time.monotonic() >= deadline:
+                break
+            time.sleep(0.005)
+        self._wait_for_target_status()
+
+    def _stop_supervisor(self):
+        if self.popen.poll() is None:
+            self.popen.terminate()
+            try:
+                self.popen.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                self.popen.kill()
+                self.popen.wait()
+        self.popen.communicate()
 
     def wait(self, timeout=None):
-        timed_out = False
-        try:
-            self.popen.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            os.killpg(self.popen.pid, signal.SIGKILL)
-            self.popen.wait()
-        return timed_out
+        deadline = time.monotonic() + timeout if timeout is not None else None
+        while True:
+            status = self._status()
+            target_done = status.get("target_exit_code") is not None
+            descendants = _living_descendants(self.popen.pid)
+            if target_done:
+                if descendants:
+                    self.background_descendants = True
+                    self._kill_and_reap_descendants()
+                self._stop_supervisor()
+                return self.timed_out
+            if deadline is not None and time.monotonic() >= deadline:
+                self.timed_out = True
+                self._kill_and_reap_descendants()
+                self._stop_supervisor()
+                return True
+            if self.popen.poll() is not None:
+                raise OSError("process supervisor exited before target completion")
+            time.sleep(0.005)
 
     def terminate(self):
-        if self.popen.poll() is not None:
-            return False
-        os.killpg(self.popen.pid, signal.SIGTERM)
+        _signal_descendants(self.popen.pid, signal.SIGTERM)
+        deadline = time.monotonic() + 2
+        while _living_descendants(self.popen.pid) and time.monotonic() < deadline:
+            time.sleep(0.005)
+        forced = bool(_living_descendants(self.popen.pid))
+        if forced:
+            self._kill_and_reap_descendants()
+        else:
+            self._wait_for_target_status()
+        self._stop_supervisor()
+        return forced
+
+    def service_exit_code(self):
+        status = self._status()
+        if status.get("target_exit_code") is not None and not _living_descendants(self.popen.pid):
+            return status["target_exit_code"]
+        return None
+
+    def _read_log(self, path):
         try:
-            self.popen.wait(timeout=2)
-            return False
-        except subprocess.TimeoutExpired:
-            os.killpg(self.popen.pid, signal.SIGKILL)
-            self.popen.wait()
-            return True
+            with path.open("rb") as handle:
+                data = handle.read(self.log_limit + 1)
+        except FileNotFoundError:
+            data = b""
+        return data[: self.log_limit].decode("utf-8", errors="replace"), len(data) > self.log_limit
 
     def record(self, command, cwd, timed_out=False):
-        stdout, stdout_truncated = self.stdout.finish()
-        stderr, stderr_truncated = self.stderr.finish()
+        stdout, stdout_truncated = self._read_log(self.stdout_path)
+        stderr, stderr_truncated = self._read_log(self.stderr_path)
+        status = self._status()
+        exit_code = status.get("target_exit_code")
+        if exit_code is None and timed_out:
+            exit_code = -signal.SIGKILL
         ended_at = _timestamp()
-        return {
+        record = {
             "command": command,
             "cwd": cwd,
             "started_at": self.started_at,
             "ended_at": ended_at,
             "duration_seconds": round(time.monotonic() - self.monotonic, 6),
-            "exit_code": self.popen.returncode,
+            "exit_code": exit_code,
             "timed_out": timed_out,
+            "background_descendants": self.background_descendants,
             "stdout": stdout,
             "stderr": stderr,
             "stdout_truncated": stdout_truncated,
             "stderr_truncated": stderr_truncated,
         }
+        self.control.cleanup()
+        return record
 
 
 class _RunFailure(Exception):
@@ -150,6 +249,7 @@ def _execute(argv, cwd, display_cwd, env, timeout, kind, result, log_limit, decl
             "duration_seconds": 0.0,
             "exit_code": None,
             "timed_out": False,
+            "background_descendants": False,
             "stdout": "",
             "stderr": str(exc)[:2000],
             "stdout_truncated": False,
@@ -167,8 +267,13 @@ def _execute(argv, cwd, display_cwd, env, timeout, kind, result, log_limit, decl
     if label:
         record["label"] = label
     result["commands"].append(record)
-    if declared and (timed_out or process.popen.returncode != 0):
-        detail = "timed out" if timed_out else f"exited with {process.popen.returncode}"
+    if declared and (timed_out or record["background_descendants"] or record["exit_code"] != 0):
+        if timed_out:
+            detail = "timed out"
+        elif record["background_descendants"]:
+            detail = "left background descendants"
+        else:
+            detail = f"exited with {record['exit_code']}"
         raise _RunFailure(kind, f"{record['command']} {detail}")
     return record
 
@@ -189,23 +294,26 @@ def _health_check(process, service, log_limit, timeout_seconds):
     }
     while time.monotonic() < deadline:
         response["attempts"] += 1
-        if process.popen.poll() is not None:
-            response["error"] = f"service exited with {process.popen.returncode}"
+        service_exit = process.service_exit_code()
+        if service_exit is not None:
+            response["error"] = response["error"] or f"service exited with {service_exit}"
             break
         try:
             request = urllib.request.Request(url, method=health["method"])
-            with urllib.request.urlopen(request, timeout=min(1.0, max(0.01, deadline - time.monotonic()))) as reply:
+            try:
+                reply = urllib.request.urlopen(
+                    request, timeout=min(1.0, max(0.01, deadline - time.monotonic()))
+                )
+            except urllib.error.HTTPError as exc:
+                reply = exc
+            with reply:
                 body = reply.read(log_limit + 1)
                 response["status"] = reply.status
                 response["error"] = None
-        except urllib.error.HTTPError as exc:
-            body = exc.read(log_limit + 1)
-            response["status"] = exc.code
-            response["error"] = None
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
             body = b""
             response["status"] = None
-            response["error"] = str(exc)[:500]
+            response["error"] = f"{type(exc).__name__}: {exc}"[:500]
         response["body_truncated"] = len(body) > log_limit
         response["body"] = body[:log_limit].decode("utf-8", errors="replace")
         if (
@@ -352,7 +460,9 @@ def run_runbook(runbook_path, output_dir, log_limit=DEFAULT_LOG_LIMIT, health_ti
     except _RunFailure as exc:
         result["failure"] = {"stage": exc.stage, "message": exc.message}
     except (OSError, subprocess.SubprocessError) as exc:
-        result["failure"] = {"stage": "runner", "message": str(exc)[:2000]}
+        result["failure"] = {"stage": "runner", "message": f"{type(exc).__name__}: {exc}"[:2000]}
+    except Exception as exc:
+        result["failure"] = {"stage": "runner", "message": f"{type(exc).__name__}: {exc}"[:2000]}
     finally:
         if service_process is not None:
             forced = service_process.terminate()

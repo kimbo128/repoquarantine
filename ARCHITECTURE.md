@@ -12,9 +12,13 @@ The future Verifier starts from a fresh checkout and no Scout process state. The
 runner creates a new output/work/home/tmp layout, uses an environment allowlist,
 clones without checking out, detaches the requested commit, and compares
 `rev-parse HEAD`. Setup and checks execute sequentially through `/bin/sh -c` with
-relative cwd confinement and per-command timeouts. Process groups are killed on
-timeout. Service process groups are terminated in `finally`, including health or
-check failures.
+relative cwd confinement and per-command timeouts. On Linux, each target has a
+small supervisor that acts as a child subreaper: background or daemonized
+descendants remain attributable even after the shell leader exits or calls
+`setsid`. Declared commands fail if they leave background descendants; timeout
+and cleanup terminate the complete descendant tree, and output files are read
+only after process termination with strict retained-byte limits. Service trees
+are terminated in `finally`, including health or check failures.
 
 ## Evidence flow
 
