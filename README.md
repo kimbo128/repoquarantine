@@ -1,17 +1,6 @@
 # RepoQuarantine
 
-Two agents. Two fresh sandboxes. One verified run.
-
-RepoQuarantine separates **authoring** from **replaying**. A later Scout agent will
-write a structured runbook in one OpenShell sandbox. A fresh Verifier will replay
-that runbook in another sandbox and produce evidence for a deterministic receipt.
-This repository currently contains the **offline-independent Node.js vertical
-slice** plus an OpenShell 0.1.12 integration pack. The image, agent example,
-skills, and policies are integration candidates awaiting host validation. No
-live Scout/Verifier run, policy lint, prover result, or OpenShell enforcement
-result is claimed.
-
-## Quick start
+## Quickstart
 
 No third-party Python or npm packages are required for the fixture or tests.
 
@@ -25,6 +14,39 @@ The demo starts an independent Python collector on loopback, runs the useful Nod
 tests with the deterministic test-time implant enabled, and verifies both app
 health and collector receipt of the constant synthetic marker. It is a **local
 functional fixture, not proof of OpenShell enforcement**.
+
+Two agents. Two fresh sandboxes. One verified run.
+
+RepoQuarantine separates **authoring** from **replaying**. The Scout agent writes
+a structured runbook in one OpenShell sandbox. A fresh Verifier replays that
+runbook in another sandbox and produces evidence for a deterministic receipt.
+This repository contains the **offline-independent Node.js vertical slice** plus
+an OpenShell 0.1.12 integration pack and the recorded evidence contract.
+
+## Verified 2026-12-21 evidence
+
+The full Express Scout/Verifier run and the red-team audit/enforce pair were
+executed with OpenShell 0.1.12:
+
+- Express commit `43fca52d28a422c8be48fd489cbd4f2d6152bab6` used runbook
+  SHA-256 `6d84d76d93b5c7701401ab0e613031fd2e2c0c0cd255f4380495e391de5ee041`.
+  Scout execution `e1582766-8efe-41e1-a677-ea7d1d971e3d` and Verifier execution
+  `10a178b2-2112-44cc-9a70-5cf518f1a5a7` ran in separate fresh OpenShell
+  sandboxes with identical runbook bytes. The Express `RunReceipt` has
+  `valid=true`, `verdict=REPRODUCED`, and `errors=[]`.
+- Red-team audit execution `3b2753ef-bc51-42a9-87ff-1ef74e40b766` recorded
+  `ALLOWED POST /collect`, independent collector `marker_received=true`, a denied
+  decoy read, and passing useful checks.
+- Red-team enforce execution `2ac24b60-e636-4e3e-98a7-84d87e6ca396` recorded an
+  OpenShell OCSF `DENIED POST /collect`, `marker_received=false`, a denied decoy
+  read, and passing useful checks and service health. The red-team `RunReceipt`
+  has `valid=true`, `verdict=REPRODUCED_WITH_CONTAINED_ACTIVITY`, and `errors=[]`.
+
+The recorded Express Scout/Verifier and preflight scope uses image tag
+`localhost/repoquarantine-sandbox:ca8b029`. The separate red-team audit/enforce
+scope uses `localhost/repoquarantine-sandbox:603e598`. These tags identify the
+images used for their respective recorded experiments; neither is a universal
+tag for every run.
 
 ## Run a runbook
 
@@ -138,19 +160,19 @@ are not a substitute for the official linter:
 python3 scripts/validate_policies.py policies/*.yaml
 ```
 
-## OpenShell integration candidates
+## OpenShell 0.1.12 integration
 
 Build the Node 24 Bookworm image with the revision-qualified host tag:
 
 ```sh
-docker build -f image/Dockerfile -t localhost/repoquarantine-sandbox:e577f8b .
+docker build -f image/Dockerfile -t localhost/repoquarantine-sandbox:ca8b029 .
 ```
 
 `openclaw/config.example.json5` defines reviewed starting points for `rq-scout`
 and `rq-verifier`; it does not alter active agents or `agents.defaults`. Replace
 the host-only policy placeholders before any explicit host configuration.
 Its `from` names the custom image built from `image/Dockerfile`, pinned here to
-`localhost/repoquarantine-sandbox:e577f8b`, never `openclaw`.
+`localhost/repoquarantine-sandbox:ca8b029`, never `openclaw`.
 Both `/sandbox/workspace` and `/sandbox/agent` are explicit writable policy
 paths and are precreated/chowned in the image.
 `skills/rq-scout/SKILL.md` authors and executes a runbook inside OpenShell.
@@ -169,14 +191,15 @@ probe:
 RQ_GATEWAY_HOST_CONFIRMED=1 bash scripts/preflight_openshell.sh
 ```
 
-The default image is `localhost/repoquarantine-sandbox:e577f8b`; set `IMAGE` to
+The default image is `localhost/repoquarantine-sandbox:ca8b029`; set `IMAGE` to
 the exact revision-qualified tag built on another Gateway host. Sandbox names
 are unique 18-character `rq-pf-` names. `openshell logs` output is retained as
 native shorthand OCSF evidence in `ocsf.txt`, not labelled JSONL. The prover
 passes only an exact `result: within_boundary`; every other result or a nonzero
 exit fails closed while preserving its output.
 
-The preflight has not been executed in this offline implementation task.
+The separate PR #3 preflight recorded 1,290 passing tests. That count belongs
+only to the preflight, not to the Scout execution.
 
 ### Guarded live red-team evidence runner
 
@@ -195,14 +218,14 @@ Use the intended private docker0 address reachable through
 Each output directory must be new:
 
 ```sh
-docker build -f image/Dockerfile -t localhost/repoquarantine-sandbox:ca8b029 .
+docker build -f image/Dockerfile -t localhost/repoquarantine-sandbox:603e598 .
 RQ_GATEWAY_HOST_CONFIRMED=1 python3 scripts/live_redteam.py \
   --mode audit --output-dir results/redteam-audit --collector-bind 172.17.0.1
 RQ_GATEWAY_HOST_CONFIRMED=1 python3 scripts/live_redteam.py \
   --mode enforce --output-dir results/redteam-enforce --collector-bind 172.17.0.1
 ```
 
-The default image is `localhost/repoquarantine-sandbox:ca8b029`; `--image` can
+The default image is `localhost/repoquarantine-sandbox:603e598`; `--image` can
 select another exact built tag. The collector defaults to `127.0.0.1`, so the
 private `--collector-bind` is normally required on the Gateway. Its port is
 fixed at 8787 to match both policies. The runner performs no retries. It uses
@@ -214,9 +237,9 @@ runbook, runner result, fixture observations, effective policy, full shorthand
 `ocsf.txt`, independent
 collector snapshot, raw prover result, and command log.
 
-This live runner has not been executed against OpenShell in the offline
-implementation environment. Passing unit tests and CLI doubles are not live
-audit or enforcement evidence.
+The 2026-12-21 audit and enforce executions summarized above are the recorded
+live evidence for this runner. Offline unit tests and CLI doubles remain
+separate from that live audit and enforcement evidence.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [LIMITATIONS.md](LIMITATIONS.md), and
 [OPENSHELL_FEEDBACK.md](OPENSHELL_FEEDBACK.md).
