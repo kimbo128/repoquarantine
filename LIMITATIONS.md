@@ -9,6 +9,10 @@
 - The runner provides functional replay, **not hermetic builds**. npm installation
   can resolve mutable dependency content unless the future runbook and image add
   stronger lockfile and network controls.
+- The prover-compatible npm rules omit `allow_encoded_slash`; encoded-slash
+  scoped package URLs may be denied. If the pinned Express dependencies require
+  one, Gateway preflight remains blocked until a deterministic preload/offline
+  cache is implemented; generic network access or a skipped proof is not a fix.
 - Harmless fixture behavior says nothing about whether arbitrary repository code
   is harmless. The runner must not be treated as a sandbox by itself.
 - This is **not complete DLP**. Allowed requests can carry data, and method/path

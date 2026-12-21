@@ -52,7 +52,17 @@ network_policies:
         port: 443
         protocol: rest
         enforcement: enforce
-        access: read-only
-        allow_encoded_slash: true
+        # The 0.1.12 prover does not model access presets or encoded slashes.
+        # Encoded-slash scoped package URLs may therefore be denied.
+        rules:
+          - allow:
+              method: GET
+              path: /**
+          - allow:
+              method: HEAD
+              path: /**
+          - allow:
+              method: OPTIONS
+              path: /**
     binaries:
       - path: /usr/local/bin/node

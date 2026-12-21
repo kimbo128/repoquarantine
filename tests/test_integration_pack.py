@@ -23,7 +23,8 @@ class IntegrationPackTests(unittest.TestCase):
         self.assertIn('backend: "openshell"', config)
         self.assertIn('command: "/usr/local/bin/openshell"', config)
         self.assertIn('gateway: "ama"', config)
-        self.assertEqual(config.count('from: "repoquarantine-agent:0.1"'), 2)
+        self.assertEqual(config.count('from: "localhost/repoquarantine-sandbox:e577f8b"'), 2)
+        self.assertNotIn("repoquarantine-agent:0.1", config)
         self.assertNotIn('from: "openclaw"', config)
         self.assertNotIn("defaults:", config)
 
@@ -35,10 +36,11 @@ class IntegrationPackTests(unittest.TestCase):
         self.assertIn("effective-policy.yaml", script)
         self.assertIn("43fca52d28a422c8be48fd489cbd4f2d6152bab6", script)
         self.assertIn("git clone --no-checkout", script)
-        self.assertIn("ocsf.jsonl", script)
+        self.assertIn("ocsf.txt", script)
+        self.assertNotIn("ocsf.jsonl", script)
         for probe in ("stat -c", "readlink -f", "find /sandbox", "sleep 0", "rmdir", "/sandbox/agent/rq-write-probe"):
             self.assertIn(probe, script)
-        self.assertIn('SANDBOX_NAME="rq-preflight-', script)
+        self.assertIn("printf -v SANDBOX_NAME 'rq-pf-", script)
         self.assertIn('sandbox delete "$SANDBOX_NAME"', script)
         self.assertNotIn("sandbox delete --all", script)
 

@@ -38,8 +38,13 @@ class PolicyArtifactTests(unittest.TestCase):
         self.assertIn("path: /expressjs/express.git/git-upload-pack", runtime)
         self.assertIn("method: POST", runtime)
         self.assertIn("host: registry.npmjs.org", runtime)
-        self.assertIn("access: read-only", runtime)
-        self.assertIn("allow_encoded_slash: true", runtime)
+        npm = runtime.split("  npm_registry:", 1)[1]
+        self.assertIn("enforcement: enforce", npm)
+        for method in ("GET", "HEAD", "OPTIONS"):
+            self.assertEqual(npm.count(f"method: {method}"), 1)
+        self.assertEqual(npm.count("path: /**"), 3)
+        self.assertNotIn("access:", npm)
+        self.assertNotIn("allow_encoded_slash", npm)
         self.assertIn("/usr/lib/git-core/git-remote-https", runtime)
         self.assertIn("- path: /usr/local/bin/node", runtime)
         self.assertNotIn("host: example.com", runtime)
