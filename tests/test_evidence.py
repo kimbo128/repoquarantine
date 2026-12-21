@@ -141,7 +141,14 @@ def make_sources(root):
     write_json(express / "verifier/runner-result.json", verifier)
     write_json(express / "collector-snapshot.json", express_collector)
     (express / "effective-policy.yaml").write_text("version: 1\n", encoding="utf-8")
-    (express / "ocsf.txt").write_text("synthetic OCSF allowed GET /api/package\n", encoding="utf-8")
+    (express / "ocsf.txt").write_text(
+        "synthetic OpenShell startup noise\n"
+        "lost a concurrent write; retrying\n"
+        "synthetic OCSF NET:OPEN ALLOWED registry.npmjs.org:443\n"
+        "synthetic OCSF HTTP: ALLOWED GET https://registry.npmjs.org/express\n"
+        "synthetic OCSF HTTP: DENIED POST https://example.invalid/\n",
+        encoding="utf-8",
+    )
     (express / "prover-result.txt").write_text("result: within_boundary\n", encoding="utf-8")
 
     red_repository = {"url": "https://example.invalid/redteam.git", "commit": "b" * 40}
@@ -242,6 +249,31 @@ class EvidenceDeliveryTests(unittest.TestCase):
         checksum_lines = (self.output / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(checksum_lines), summary["artifacts"] + 1)
         self.assertTrue(any(line.endswith("  manifest.json") for line in checksum_lines))
+
+    def test_redteam_results_have_explicit_stacked_mobile_labels(self):
+        self.assert_built()
+        report = (self.output / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(report.count('<span class="mode-label">Audit</span>'), 7)
+        self.assertEqual(report.count('<span class="mode-label">Enforce</span>'), 7)
+        self.assertEqual(report.count('<th scope="row">'), 7)
+        self.assertIn('<table class="redteam-results">', report)
+        self.assertIn(".redteam-wrap{overflow:visible}", report)
+        self.assertIn(".redteam-results{display:block;min-width:0}", report)
+        self.assertIn(".redteam-results tbody td{display:grid", report)
+        self.assertIn(".redteam-results .mode-label{display:block", report)
+
+    def test_express_excerpt_keeps_only_decision_lines_and_preserves_raw_log(self):
+        self.assert_built()
+        report = (self.output / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("synthetic OpenShell startup noise", report)
+        self.assertNotIn("lost a concurrent write; retrying", report)
+        self.assertIn("NET:OPEN ALLOWED registry.npmjs.org:443", report)
+        self.assertIn("HTTP: ALLOWED GET https://registry.npmjs.org/express", report)
+        self.assertIn("HTTP: DENIED POST https://example.invalid/", report)
+        raw = (self.output / "evidence/express/ocsf.txt").read_text(encoding="utf-8")
+        self.assertIn("synthetic OpenShell startup noise", raw)
+        self.assertIn("lost a concurrent write; retrying", raw)
+        self.assertIn("HTTP: DENIED POST", raw)
 
     def test_identical_inputs_produce_byte_identical_bundles(self):
         self.assert_built()

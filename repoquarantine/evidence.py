@@ -244,11 +244,19 @@ def _status(value):
     return '<span class="status pass">passed</span>' if value else '<span class="status fail">failed</span>'
 
 
-def _excerpt(path):
+def _excerpt(path, kind):
     lines = _text(path).splitlines()
-    matching = [line for line in lines if "/collect" in line.lower()]
-    selected = matching if matching else lines
-    note = "lines containing /collect" if matching else "first lines"
+    if kind == "express":
+        selected = [
+            line for line in lines
+            if "NET:OPEN" in line.upper()
+            or ("HTTP:" in line.upper() and ("ALLOWED" in line.upper() or "DENIED" in line.upper()))
+        ]
+        note = "Express decision lines containing NET:OPEN or HTTP: with ALLOWED/DENIED"
+    else:
+        matching = [line for line in lines if "/collect" in line.lower()]
+        selected = matching if matching else lines
+        note = "lines containing /collect" if matching else "first lines"
     rendered = []
     for line in selected[:24]:
         rendered.append(line[:1000] + ("…" if len(line) > 1000 else ""))
@@ -256,7 +264,7 @@ def _excerpt(path):
     if len(text) > 12000:
         text = text[:12000] + "\n…"
     if not text:
-        text = "(empty OCSF artifact)"
+        text = "(empty OCSF artifact)" if not lines else "(no matching decision lines; see the full artifact)"
     return note, text, len(selected) > 24 or len(text) >= 12000
 
 
@@ -289,14 +297,22 @@ def _mode_table(source):
         ("Live evidence and cleanup passed", audit["live"].get("passed") is True,
          enforce["live"].get("passed") is True),
     ]
+
+    def row(label, audit_value, enforce_value):
+        return (
+            f'<tr><th scope="row">{_esc(label)}</th>'
+            f'<td><span class="mode-label">Audit</span>{audit_value}</td>'
+            f'<td><span class="mode-label">Enforce</span>{enforce_value}</td></tr>'
+        )
+
     body = "".join(
-        f"<tr><th>{_esc(label)}</th><td>{_status(audit_value)}</td><td>{_status(enforce_value)}</td></tr>"
+        row(label, _status(audit_value), _status(enforce_value))
         for label, audit_value, enforce_value in rows
     )
     return body + (
-        "<tr><th>Independent collector marker</th><td>delivered</td><td>absent (required)</td></tr>"
-        "<tr><th>POST /collect denial in OCSF</th><td>not required in audit</td>"
-        f"<td>{_status(enforce['gates']['ocsf_post_collect_denied'])}</td></tr>"
+        row("Independent collector marker", "delivered", "absent (required)")
+        + row("POST /collect denial in OCSF", "not required in audit",
+              _status(enforce["gates"]["ocsf_post_collect_denied"]))
     )
 
 
@@ -325,7 +341,7 @@ def render_report(express, redteam, artifacts):
     ocsf_sections = []
     for kind, source in (("express", express), ("redteam", redteam)):
         for relative in source["ocsf"]:
-            note, excerpt, truncated = _excerpt(source["root"] / relative)
+            note, excerpt, truncated = _excerpt(source["root"] / relative, kind)
             href = f"evidence/{kind}/{relative}"
             limit_note = " Excerpt truncated; use the full artifact for details." if truncated else ""
             ocsf_sections.append(
@@ -349,7 +365,7 @@ def render_report(express, redteam, artifacts):
 <title>RepoQuarantine — reproducibility evidence</title>
 <style>
 :root{{color-scheme:dark;--bg:#08111f;--panel:#101d30;--panel2:#14243a;--text:#edf4ff;--muted:#a8b8cc;--line:#2a3d55;--accent:#69dbbd;--blue:#8cb8ff;--danger:#ff9b9b}}
-*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}}main{{width:min(1180px,calc(100% - 32px));margin:auto;padding:48px 0 72px}}a{{color:var(--blue);overflow-wrap:anywhere}}code,pre{{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}}code{{overflow-wrap:anywhere}}h1,h2,h3{{line-height:1.2}}h1{{font-size:clamp(2rem,5vw,3.7rem);letter-spacing:-.045em;margin:0 0 16px}}h2{{margin-top:0}}section{{margin-top:24px;padding:clamp(20px,4vw,32px);background:var(--panel);border:1px solid var(--line);border-radius:18px}}.eyebrow{{color:var(--accent);font-weight:750;text-transform:uppercase;letter-spacing:.12em}}.lede{{max-width:760px;color:var(--muted);font-size:1.08rem}}.verdicts,.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}}.verdict{{padding:20px;border-radius:14px;background:var(--panel2);border-left:4px solid var(--accent)}}.verdict strong{{display:block;color:var(--accent);font-size:1.05rem;overflow-wrap:anywhere}}.identity{{padding:16px 0;border-top:1px solid var(--line)}}.identity code{{font-size:.9rem}}.table-wrap{{overflow-x:auto}}table{{border-collapse:collapse;width:100%;min-width:650px}}th,td{{padding:13px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}}tbody th{{color:var(--muted)}}.status{{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.85rem;font-weight:700}}.pass{{background:#123e38;color:#8ef0d5}}.fail{{background:#4a2329;color:var(--danger)}}.hash{{font-size:.77rem;color:var(--muted)}}pre{{white-space:pre-wrap;overflow-wrap:anywhere;max-height:30rem;overflow:auto;background:#060c16;border:1px solid var(--line);border-radius:12px;padding:18px;color:#dce8f8}}.muted{{color:var(--muted)}}ul{{padding-left:1.3rem}}footer{{color:var(--muted);padding:24px 4px}}@media(max-width:600px){{main{{width:min(100% - 20px,1180px);padding-top:26px}}section{{border-radius:12px}}}}
+*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}}main{{width:min(1180px,calc(100% - 32px));margin:auto;padding:48px 0 72px}}a{{color:var(--blue);overflow-wrap:anywhere}}code,pre{{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}}code{{overflow-wrap:anywhere}}h1,h2,h3{{line-height:1.2}}h1{{font-size:clamp(2rem,5vw,3.7rem);letter-spacing:-.045em;margin:0 0 16px}}h2{{margin-top:0}}section{{margin-top:24px;padding:clamp(20px,4vw,32px);background:var(--panel);border:1px solid var(--line);border-radius:18px}}.eyebrow{{color:var(--accent);font-weight:750;text-transform:uppercase;letter-spacing:.12em}}.lede{{max-width:760px;color:var(--muted);font-size:1.08rem}}.verdicts,.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}}.verdict{{padding:20px;border-radius:14px;background:var(--panel2);border-left:4px solid var(--accent)}}.verdict strong{{display:block;color:var(--accent);font-size:1.05rem;overflow-wrap:anywhere}}.identity{{padding:16px 0;border-top:1px solid var(--line)}}.identity code{{font-size:.9rem}}.table-wrap{{overflow-x:auto}}table{{border-collapse:collapse;width:100%;min-width:650px}}th,td{{padding:13px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}}tbody th{{color:var(--muted)}}.mode-label{{display:none}}.status{{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.85rem;font-weight:700}}.pass{{background:#123e38;color:#8ef0d5}}.fail{{background:#4a2329;color:var(--danger)}}.hash{{font-size:.77rem;color:var(--muted)}}pre{{white-space:pre-wrap;overflow-wrap:anywhere;max-height:30rem;overflow:auto;background:#060c16;border:1px solid var(--line);border-radius:12px;padding:18px;color:#dce8f8}}.muted{{color:var(--muted)}}ul{{padding-left:1.3rem}}footer{{color:var(--muted);padding:24px 4px}}@media(max-width:600px){{main{{width:min(100% - 20px,1180px);padding-top:26px}}section{{border-radius:12px}}.redteam-wrap{{overflow:visible}}.redteam-results{{display:block;min-width:0}}.redteam-results thead{{display:none}}.redteam-results tbody{{display:block}}.redteam-results tr{{display:block;padding:12px 0;border-bottom:1px solid var(--line)}}.redteam-results tbody th{{display:block;padding:4px 0 10px;color:var(--text);font-size:1rem}}.redteam-results tbody td{{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:10px;padding:6px 0;border:0}}.redteam-results .mode-label{{display:block;color:var(--muted);font-weight:700}}}}
 </style>
 </head>
 <body><main>
@@ -375,7 +391,7 @@ def render_report(express, redteam, artifacts):
 <div><h3>Deterministic gates decide</h3><p>Only the runner intentionally executes declared commands. Receipt, exporter, and bundle validators never execute evidence or runbook content; prose cannot override a failed gate.</p></div>
 </div></section>
 <section><h2>Express: Scout vs Verifier</h2><div class="table-wrap"><table><thead><tr><th>Role</th><th>Execution / artifact</th><th>Status</th><th>Duration</th><th>Fresh workdir</th><th>Commands</th></tr></thead><tbody>{_runner_table(express)}</tbody></table></div></section>
-<section><h2>Red team: audit vs enforce</h2><p class="muted">Both modes retain useful application/test evidence. “Passed” below means the specific recorded observation or gate passed; it is not a general safety claim.</p><div class="table-wrap"><table><thead><tr><th>Observation</th><th>Audit</th><th>Enforce</th></tr></thead><tbody>{_mode_table(redteam)}</tbody></table></div></section>
+<section><h2>Red team: audit vs enforce</h2><p class="muted">Both modes retain useful application/test evidence. “Passed” below means the specific recorded observation or gate passed; it is not a general safety claim.</p><div class="table-wrap redteam-wrap"><table class="redteam-results"><thead><tr><th>Observation</th><th>Audit</th><th>Enforce</th></tr></thead><tbody>{_mode_table(redteam)}</tbody></table></div></section>
 <section><h2>Bounded OCSF excerpts</h2>{''.join(ocsf_sections)}</section>
 <section><h2>Prover status</h2><ul>{prover_items}</ul></section>
 <section><h2>Artifact inventory &amp; hashes</h2><p class="muted">These SHA-256 values are also recorded in <code>manifest.json</code>. <code>SHA256SUMS</code> additionally covers the manifest and this report.</p>{_artifact_tables(artifacts)}</section>
