@@ -2,11 +2,11 @@
 
 Field notes from building RepoQuarantine on OpenShell 0.1.12 in December 2026.
 
-## What worked particularly well?
+## What worked well
 
 The combination of default-deny egress, binary-scoped rules, and REST method/path enforcement made the boundary concrete. I could allow exactly the Git smart-HTTP operations needed to clone one Express repository and, in a separate experiment, allow one legitimate collector GET while denying an implant POST. Landlock `hard_requirement` and non-root execution made the filesystem boundary explicit. OCSF logs and structured denial responses were essential: the final RunReceipt uses actual OpenShell decisions plus independent receiving-collector evidence, not an agent's claim. The policy prover was also valuable as a fail-closed gate; `within_boundary` became part of the reproducibility verdict.
 
-## Where did you encounter friction, and what would you like to see improved?
+## Where we hit friction, and what would help
 
 OpenShell 0.1.13 lacked the local Docker/Podman compute drivers needed for this setup, so I pinned 0.1.12. In 0.1.12, the prover could not model `allow_encoded_slash`, which real npm installation needs for scoped package URLs. Removing that option made the policy provable but broke installation; I solved it with a pinned Express lockfile and a complete read-only npm cache in the image, then required `npm ci --offline`. It would be useful for the prover to model encoded-slash controls so this workaround is unnecessary.
 
