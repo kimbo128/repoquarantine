@@ -1,0 +1,19 @@
+# OpenShell policy candidate for the eventual sandbox image.
+# NOT LIVE-TESTED: validate this schema and every executable path in that image.
+schema_version: 1
+runtime:
+  identity:
+    user: sandbox
+    group: sandbox
+    uid: 10001
+    gid: 10001
+    root: false
+  landlock: hard_requirement
+  provider_credentials: []
+  executables:
+    git: /usr/bin/git       # VERIFY IN EVENTUAL IMAGE
+    node: /usr/local/bin/node  # VERIFY IN EVENTUAL IMAGE
+    npm: /usr/local/bin/npm    # VERIFY IN EVENTUAL IMAGE
+network:
+  default: deny
+  generic_internet: false

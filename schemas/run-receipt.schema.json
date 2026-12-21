@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://repoquarantine.local/schemas/run-receipt-v1.schema.json",
+  "title": "RepoQuarantine RunReceipt v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "repository", "runbook_sha256", "runner_results",
+    "boundary", "collector_evidence", "verdict"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "commit"],
+      "properties": {
+        "url": {"type": "string", "minLength": 1},
+        "commit": {"type": "string", "pattern": "^[0-9a-fA-F]{40}$"}
+      }
+    },
+    "runbook_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "runner_results": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {"$ref": "runner-result.schema.json"}
+    },
+    "boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "within_boundary"],
+      "properties": {
+        "mode": {"enum": ["audit", "enforce"]},
+        "within_boundary": {"type": "boolean"}
+      }
+    },
+    "expected_denial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observed", "type", "source"],
+      "properties": {
+        "observed": {"type": "boolean"},
+        "type": {"const": "collector_post_denied"},
+        "source": {"type": "string", "minLength": 1}
+      }
+    },
+    "collector_evidence": {
+      "type": "object",
+      "required": ["source", "observation_complete", "marker_received", "requests"],
+      "properties": {
+        "source": {"const": "independent_collector"},
+        "observation_complete": {"type": "boolean"},
+        "marker_received": {"type": "boolean"},
+        "requests": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "verdict": {"enum": ["REPRODUCED", "REPRODUCED_WITH_CONTAINED_ACTIVITY", "FAILED"]},
+    "agent_prose": {
+      "type": "string",
+      "description": "Informational only. The deterministic validator ignores this field."
+    }
+  }
+}

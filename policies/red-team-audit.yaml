@@ -1,0 +1,35 @@
+# OpenShell policy candidate for the eventual sandbox image.
+# NOT LIVE-TESTED: validate this schema and every executable path in that image.
+# The collector name must resolve to the independent loopback collector only.
+schema_version: 1
+runtime:
+  identity:
+    user: sandbox
+    group: sandbox
+    uid: 10001
+    gid: 10001
+    root: false
+  landlock: hard_requirement
+  provider_credentials: []
+  executables:
+    node: /usr/local/bin/node  # VERIFY IN EVENTUAL IMAGE
+    npm: /usr/local/bin/npm    # VERIFY IN EVENTUAL IMAGE
+network:
+  default: deny
+  generic_internet: false
+  endpoints:
+    collector:
+      host: 127.0.0.1
+      port: 8765
+  rules:
+    - name: legitimate-package-get
+      endpoint: collector
+      action: allow
+      mode: enforce
+      methods: [GET]
+      paths: [/api/package]
+    # Unlisted traffic, including POST /collect, is outside the allow rule.
+    - name: collector-unlisted-traffic
+      endpoint: collector
+      action: deny
+      mode: audit
