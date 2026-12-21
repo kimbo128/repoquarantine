@@ -88,6 +88,19 @@ python3 scripts/live_redteam.py --mode enforce --collector-bind 172.17.0.1 --out
 
 **With OpenClaw:** add the two agents from [`openclaw/config.example.json5`](openclaw/config.example.json5) and the skills [`rq-scout`](skills/rq-scout/SKILL.md) and [`rq-verifier`](skills/rq-verifier/SKILL.md). Ask the Scout for a run, then hand its runbook to a new Verifier session.
 
+## Try your own repo
+
+For a public GitHub repository that uses npm and registry dependencies, build the base image above, then run:
+
+```sh
+python3 scripts/prepare_repo.py https://github.com/chalk/chalk \
+  --commit 96a79b9fd859b1d0b9e2d2a6ea53803262f22a7f --out prepared/chalk
+```
+
+This creates a derived image with a complete npm cache. It uses the repository's `package-lock.json` or generates one if none exists, then fills the cache with a real `npm ci --ignore-scripts`. The output also contains the Runtime and Boundary policies, a draft runbook using offline `npm ci` and `npm test`, and next steps for the prover, Scout, Verifier and RunReceipt.
+
+Preparation needs Git and Docker. It does not run `npm test` or OpenShell; those remain separate Scout and Verifier runs. See [LIMITATIONS.md](LIMITATIONS.md) for unsupported repositories.
+
 ## How it works
 
 ```mermaid

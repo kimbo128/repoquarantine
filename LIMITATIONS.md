@@ -10,6 +10,19 @@
   image fixes its generated lockfile and npm cache as image artifacts, but a
   rebuild can resolve different transitive content and arbitrary repositories
   do not inherit a preloaded offline installation.
+- `scripts/prepare_repo.py` supports public GitHub repositories with a
+  `package.json`, npm-compatible registry dependencies, and either an existing
+  `package-lock.json` or enough npm metadata to generate one. Private
+  repositories, pnpm/yarn-only repositories, Git dependencies, and
+  npm-shrinkwrap-only repositories fail explicitly. Preparation requires Git,
+  Docker, the `localhost/repoquarantine-sandbox:v1` base image, and network
+  access to GitHub and the npm registry. Its generated runbook omits a service;
+  a service command and health check need repository-specific review.
+- Preparing another repository does not record or imply an OpenShell run. Its
+  generated lockfile and cache make the subsequent offline install possible,
+  but do not make dependency resolution reproducible across separate image
+  rebuilds or prove that `npm test` works. The prover, Scout and Verifier must
+  still run and supply evidence for a RunReceipt.
 - The prover-compatible npm rules omit `allow_encoded_slash`; the pinned Express
   runbook therefore requires its read-only image cache and `--offline` instead
   of scoped registry URLs. Generic network access, an online fallback, or a
