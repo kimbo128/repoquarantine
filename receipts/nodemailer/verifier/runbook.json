@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "url": "https://github.com/nodemailer/nodemailer.git",
+    "commit": "6976ad4f6a7a68f09b9cd7c6df34d63749fe0cd3"
+  },
+  "setup": [
+    {
+      "cwd": ".",
+      "command": "cp /opt/repoquarantine/repository/package-lock.json ./package-lock.json",
+      "timeout_seconds": 30
+    },
+    {
+      "cwd": ".",
+      "command": "cp -r --no-preserve=mode /opt/repoquarantine/npm-cache \"$HOME/npm-cache\"",
+      "timeout_seconds": 300
+    },
+    {
+      "cwd": ".",
+      "command": "npm ci --cache \"$HOME/npm-cache\" --no-audit --no-fund --offline",
+      "timeout_seconds": 600
+    }
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "npm run test:cjs",
+      "timeout_seconds": 120
+    },
+    {
+      "cwd": ".",
+      "command": "node --import tsx --test --test-concurrency=1 $(find test/addressparser test/base64 test/dkim test/errors test/json-transport test/mail-composer test/mime-funcs test/mime-node test/punycode test/qp test/stream-transport test/well-known -name \"*-test.ts\")",
+      "timeout_seconds": 300
+    }
+  ],
+  "capture_npm_dependency_metadata": true
+}

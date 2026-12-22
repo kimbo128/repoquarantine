@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "url": "https://github.com/chalk/chalk.git",
+    "commit": "96a79b9fd859b1d0b9e2d2a6ea53803262f22a7f"
+  },
+  "setup": [
+    {
+      "cwd": ".",
+      "command": "cp /opt/repoquarantine/repository/package-lock.json ./package-lock.json",
+      "timeout_seconds": 30
+    },
+    {
+      "cwd": ".",
+      "command": "cp -r --no-preserve=mode /opt/repoquarantine/npm-cache \"$HOME/npm-cache\"",
+      "timeout_seconds": 300
+    },
+    {
+      "cwd": ".",
+      "command": "npm ci --cache \"$HOME/npm-cache\" --ignore-scripts --no-audit --no-fund --offline",
+      "timeout_seconds": 600
+    }
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "npm test",
+      "timeout_seconds": 600
+    }
+  ],
+  "capture_npm_dependency_metadata": true
+}

@@ -6,7 +6,11 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "repository", "runbook_sha256", "runner_results",
-    "boundary", "collector_evidence", "verdict"
+    "boundary", "verdict"
+  ],
+  "anyOf": [
+    {"required": ["collector_evidence"]},
+    {"required": ["openshell_evidence"]}
   ],
   "properties": {
     "schema_version": {"const": 1},
@@ -53,6 +57,30 @@
         "observation_complete": {"type": "boolean"},
         "marker_received": {"type": "boolean"},
         "requests": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "openshell_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "log_complete", "denied_attempts"],
+      "properties": {
+        "source": {"const": "openshell_ocsf"},
+        "log_complete": {"const": true},
+        "denied_attempts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["run", "event", "target", "reason", "count"],
+            "properties": {
+              "run": {"enum": ["scout", "verifier"]},
+              "event": {"type": "string", "minLength": 1},
+              "target": {"type": "string", "minLength": 1},
+              "reason": {"type": "string", "minLength": 1},
+              "count": {"type": "integer", "minimum": 1}
+            }
+          }
+        }
       }
     },
     "verdict": {"enum": ["REPRODUCED", "REPRODUCED_WITH_CONTAINED_ACTIVITY", "FAILED"]},
