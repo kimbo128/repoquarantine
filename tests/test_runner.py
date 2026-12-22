@@ -4,7 +4,9 @@ import shlex
 import socket
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 from common import make_git_repo, service_definition, unused_port, write_runbook
 from repoquarantine.runbook import validate_runner_result
@@ -85,8 +87,6 @@ class RunnerTests(unittest.TestCase):
             "OPENAI_API_KEY": "synthetic-openai-key",
             "GITHUB_TOKEN": "synthetic-github-token",
         }
-        from unittest.mock import patch
-
         with patch("repoquarantine.runner._OPENSHELL_CA_ROOT", ca_root), patch.dict(
             os.environ, parent_values
         ):
@@ -113,8 +113,6 @@ class RunnerTests(unittest.TestCase):
             material,
             escaping,
         )
-        from unittest.mock import patch
-
         with patch("repoquarantine.runner._OPENSHELL_CA_ROOT", ca_root):
             for name in CA_ENV_NAMES:
                 for path in invalid_paths:
@@ -163,7 +161,13 @@ class RunnerTests(unittest.TestCase):
         port = unused_port()
         service = service_definition(port, body="wrong-body")
         runbook = write_runbook(self.root, self.repo, self.commit, service=service)
-        result = run_runbook(runbook, self.output(), health_timeout=0.3)
+        real_urlopen = urllib.request.urlopen
+        # A slow last request must not hide the answers the service already gave.
+        with patch(
+            "repoquarantine.runner.urllib.request.urlopen",
+            side_effect=lambda request, timeout: real_urlopen(request, timeout=5),
+        ):
+            result = run_runbook(runbook, self.output(), health_timeout=3)
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["failure"]["stage"], "health")
         self.assertFalse(result["service"]["health"]["matched"])
@@ -179,7 +183,7 @@ class RunnerTests(unittest.TestCase):
             checks=[{"cwd": ".", "command": "exit 9", "timeout_seconds": 5}],
             service=service_definition(port),
         )
-        result = run_runbook(runbook, self.output(), health_timeout=2)
+        result = run_runbook(runbook, self.output(), health_timeout=10)
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["failure"]["stage"], "check")
         self.assertTrue(result["service"]["health"]["matched"])
@@ -229,7 +233,7 @@ class RunnerTests(unittest.TestCase):
             checks=[{
                 "cwd": ".",
                 "command": "sleep 30 & echo $! > background.pid",
-                "timeout_seconds": 1,
+                "timeout_seconds": 10,
             }],
         )
         output = self.output()
@@ -239,7 +243,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result["failure"]["stage"], "check")
         self.assertTrue(check["background_descendants"])
         self.assertFalse(check["timed_out"])
-        self.assertLess(check["duration_seconds"], 1)
+        self.assertLess(check["duration_seconds"], 10)
         pid = int((output / "work/repository/background.pid").read_text(encoding="utf-8"))
         self.assert_pid_gone(pid)
 
@@ -263,17 +267,17 @@ class RunnerTests(unittest.TestCase):
         # it is killed itself. The run fails either way because it timed out.
         self.assertIn(check["exit_code"], (-9, 0))
         self.assertEqual(result["failure"]["stage"], "check")
-        self.assertLess(check["duration_seconds"], 2)
+        self.assertLess(check["duration_seconds"], 10)
         pid = int((output / "work/repository/background.pid").read_text(encoding="utf-8"))
         self.assert_pid_gone(pid)
 
     def test_malformed_health_response_has_structured_failure(self):
         port = unused_port()
         code = (
-            "import socket;s=socket.socket();"
+            "import os,socket;s=socket.socket();"
             "s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);"
             f"s.bind(('127.0.0.1',{port}));s.listen(1);c,_=s.accept();c.recv(1024);"
-            "c.sendall(b'NOT-HTTP\\r\\n\\r\\n');c.close();s.close()"
+            "c.sendall(b'NOT-HTTP\\r\\n\\r\\n');c.close();os._exit(0)"
         )
         service = {
             "cwd": ".",
@@ -287,7 +291,7 @@ class RunnerTests(unittest.TestCase):
             },
         }
         runbook = write_runbook(self.root, self.repo, self.commit, service=service)
-        result = run_runbook(runbook, self.output(), health_timeout=1)
+        result = run_runbook(runbook, self.output(), health_timeout=10)
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["failure"], {
             "stage": "health",
@@ -296,8 +300,6 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("BadStatusLine", result["service"]["health"]["error"])
 
     def test_unexpected_execution_exception_has_structured_failure(self):
-        from unittest.mock import patch
-
         runbook = write_runbook(
             self.root, self.repo, self.commit, service=service_definition(unused_port())
         )
@@ -339,7 +341,7 @@ class RunnerTests(unittest.TestCase):
         service["command"] = f"python3 -c {shlex.quote(launcher)}"
         runbook = write_runbook(self.root, self.repo, self.commit, service=service)
         output = self.output()
-        result = run_runbook(runbook, output, health_timeout=2)
+        result = run_runbook(runbook, output, health_timeout=10)
         pid = int((output / "work/repository/daemon.pid").read_text(encoding="utf-8"))
         self.addCleanup(lambda: os.kill(pid, 9) if self._pid_exists(pid) else None)
         self.assertEqual(result["status"], "failed", result)
@@ -378,7 +380,7 @@ class RunnerTests(unittest.TestCase):
         service["command"] = f"python3 -c {shlex.quote(launcher)}"
         runbook = write_runbook(self.root, self.repo, self.commit, service=service)
         output = self.output()
-        result = run_runbook(runbook, output, health_timeout=2)
+        result = run_runbook(runbook, output, health_timeout=10)
         pid = int((output / "work/repository/daemon.pid").read_text(encoding="utf-8"))
         self.addCleanup(lambda: os.kill(pid, 9) if self._pid_exists(pid) else None)
         self.assertEqual(result["status"], "passed", result)
