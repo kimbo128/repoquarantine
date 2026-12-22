@@ -42,6 +42,23 @@ We hid a harmless implant in a small test app. It behaves like real malware: it 
 
 The audit run matters. It proves the attack is real, so the block means something.
 
+## What happened with real repos
+
+Four well-known projects, each at a pinned commit, each run by a Scout and a fresh Verifier inside OpenShell 0.1.12 on 21 and 22 December 2026:
+
+| Repo | What we ran | Blocked by OpenShell | Verdict |
+|---|---|---|---|
+| [Express](evidence) | `npm ci`, `npm test` | nothing | `REPRODUCED` |
+| [chalk](receipts/chalk) | `npm ci`, `npm test` | nothing | `REPRODUCED` |
+| [nodemailer](receipts/nodemailer) | `npm ci` **with install scripts**, its offline test suites | `nodejs.org`, plus a made-up host from its own tests | `REPRODUCED_WITH_`<br>`CONTAINED_ACTIVITY` |
+| [superagent](receipts/superagent) | `npm ci` with install scripts, `npm test` | nothing | `FAILED` |
+
+- **nodemailer** is not malicious. A dependency (`dtrace-provider`) wants to compile itself during `npm ci` and asks nodejs.org for the Node headers. You would not have seen it. The receipt lists it.
+- **The second agent earned its place.** In our [first nodemailer attempt](receipts/nodemailer-disagreement) the Scout passed and the Verifier failed on the very same steps, so the verdict was `FAILED`. Looking into it, one test suite with a tight time limit (`xoauth2`) turned out to be unreliable, and we took it out of the runbook. One agent alone would have reported "it works".
+- **superagent** fails because GNU `make` cannot start commands inside the sandbox ([details](OPENSHELL_FEEDBACK.md#gnu-make-cannot-start-a-single-command-in-the-sandbox)). We did not work around it. A receipt has to be able to say no.
+
+Before that we took a quick look at **28 popular repos** with the network pulled out: 9 tried to reach something outside, 3 of them during `npm ci`. [See which ones](research/README.md). That was plain Docker, not OpenShell.
+
 ## Check our evidence yourself
 
 Every log behind these claims is in [`evidence/`](evidence). One command re-checks all hashes, both receipts and the raw results. It needs only Python and never runs the tested code:
@@ -62,6 +79,25 @@ python3 scripts/validate_evidence.py evidence
 ```
 
 Change a single byte in any log and it fails. For a readable version, open `evidence/index.html` in your browser.
+
+The receipts for the other repos can be recomputed from their raw logs, too:
+
+```sh
+python3 scripts/build_receipt.py --check receipts/nodemailer
+```
+
+```text
+RunReceipt
+  repo       https://github.com/nodemailer/nodemailer
+  commit     6976ad4f6a7a
+  scout      passed in 54.8 s
+  verifier   passed in 55.3 s
+  same steps yes, sha256 17178d56ebfc
+  policy     within_boundary
+  blocked    __should_not_exist (scout 2x, verifier 2x)
+             nodejs.org (scout 2x, verifier 2x)
+  verdict    REPRODUCED_WITH_CONTAINED_ACTIVITY
+```
 
 ## Try it
 

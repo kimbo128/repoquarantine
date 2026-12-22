@@ -80,7 +80,8 @@ class BuildReceiptTests(unittest.TestCase):
             [(item["run"], item["target"], item["count"]) for item in attempts],
             [("scout", "tracker.example:443", 1), ("scout", "registry.example", 2)],
         )
-        self.assertIn("2x registry.example", render(receipt))
+        self.assertIn("registry.example (scout 2x)", render(receipt))
+        self.assertIn("tracker.example (scout 1x)", render(receipt))
 
     def test_events_outside_the_repository_window_are_not_blamed_on_the_repository(self):
         self.write_log("scout", log_line(3, DNS), log_line(25, DNS))

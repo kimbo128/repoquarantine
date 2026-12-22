@@ -164,8 +164,15 @@ def render(receipt):
     attempts = receipt["openshell_evidence"]["denied_attempts"]
     if not attempts:
         rows.append(("blocked", "nothing: no attempt outside the policy"))
-    for index, item in enumerate(attempts):
-        rows.append(("blocked" if index == 0 else "", f"{item['count']}x {item['target']} ({item['run']}, {item['reason']})"))
+    # One lookup and one connection to the same host read as one line here. The
+    # JSON receipt keeps every event with its reason.
+    hosts = {}
+    for item in attempts:
+        host = re.sub(r":\d+$", "", item["target"])
+        hosts.setdefault(host, Counter())[item["run"]] += item["count"]
+    for index, (host, runs) in enumerate(sorted(hosts.items())):
+        seen = ", ".join(f"{role} {runs[role]}x" for role in ROLES if runs[role])
+        rows.append(("blocked" if index == 0 else "", f"{host} ({seen})"))
     rows.append(("verdict", receipt["verdict"]))
     rows.extend(("problem", error) for error in evaluation["errors"])
     return "\n".join(["RunReceipt"] + [f"  {label:<11}{value}" for label, value in rows])
