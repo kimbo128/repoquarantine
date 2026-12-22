@@ -25,11 +25,10 @@ the OpenShell plugin own isolation; do not invoke an OpenShell CLI here.
      --output-dir /sandbox/workspace/evidence/verifier
    ```
 
-3. Confirm the Verifier result's repository commit and `runbook_sha256` match
-   the Scout result and that execution IDs/workdirs are distinct. Build a
-   RunReceipt only from actual runner, boundary, denial, and collector evidence;
-   validate it with `scripts/validate_receipt.py`. Agent prose cannot override a
-   failed gate.
+3. Report the Verifier result as it is. You get the Scout's steps, not its chat
+   or its result, and you do not ask for them. The host compares commit,
+   `runbook_sha256` and execution IDs of both runs and computes the RunReceipt
+   from the raw evidence. Agent prose cannot override a failed gate.
 
 Never reuse a Scout process, output directory, or sandbox. Never weaken a check,
 change a commit, or rewrite the runbook to obtain a passing verdict.
