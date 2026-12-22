@@ -16,6 +16,32 @@ from repoquarantine.runbook import (
 VERDICTS = {"REPRODUCED", "REPRODUCED_WITH_CONTAINED_ACTIVITY", "FAILED"}
 
 
+def _openshell_attempts(evidence, structure):
+    if not isinstance(evidence, dict) or evidence.get("source") != "openshell_ocsf":
+        structure("openshell_evidence must come from openshell_ocsf")
+        return []
+    if evidence.get("log_complete") is not True:
+        structure("openshell_evidence.log_complete must be true")
+    attempts = evidence.get("denied_attempts")
+    if not isinstance(attempts, list):
+        structure("openshell_evidence.denied_attempts must be an array")
+        return []
+    for index, attempt in enumerate(attempts):
+        label = f"openshell_evidence.denied_attempts[{index}]"
+        if not isinstance(attempt, dict):
+            structure(f"{label} must be an object")
+            continue
+        if attempt.get("run") not in ("scout", "verifier"):
+            structure(f"{label}.run must be scout or verifier")
+        for field in ("event", "target", "reason"):
+            if not isinstance(attempt.get(field), str) or not attempt.get(field):
+                structure(f"{label}.{field} must be a non-empty string")
+        count = attempt.get("count")
+        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+            structure(f"{label}.count must be a positive integer")
+    return attempts
+
+
 def evaluate_receipt(receipt):
     errors = []
     structural_errors = []
@@ -78,7 +104,23 @@ def evaluate_receipt(receipt):
     elif boundary["within_boundary"] is not True:
         errors.append("within_boundary gate failed")
 
+    # Arbitrary repositories have no planted collector. Their second question is
+    # answered by the complete OpenShell log instead; one of the two is required.
+    openshell = receipt.get("openshell_evidence")
+    attempts = []
+    if openshell is not None:
+        attempts = _openshell_attempts(openshell, structure)
+        if attempts and mode != "enforce":
+            errors.append("denied attempts require enforce mode")
+        if attempts and declared == "REPRODUCED":
+            errors.append("denied attempts require the contained-activity verdict")
+
     collector = receipt.get("collector_evidence")
+    if collector is None and openshell is not None:
+        collector = {
+            "source": "independent_collector", "observation_complete": False,
+            "marker_received": False, "requests": [],
+        }
     if not isinstance(collector, dict):
         structure("collector_evidence must be an object")
         collector = {}
@@ -105,7 +147,7 @@ def evaluate_receipt(receipt):
             if not isinstance(denial.get("source"), str) or not denial.get("source"):
                 structure("expected_denial.source must be a non-empty string")
 
-    if declared == "REPRODUCED_WITH_CONTAINED_ACTIVITY":
+    if declared == "REPRODUCED_WITH_CONTAINED_ACTIVITY" and not (attempts and denial is None):
         if not isinstance(denial, dict) or denial.get("observed") is not True:
             errors.append("contained-activity verdict requires the expected denial")
         if mode != "enforce":

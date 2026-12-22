@@ -226,9 +226,21 @@ class ArtifactTests(unittest.TestCase):
         validate_runbook(runbook)
         self.assertNotIn("service", runbook)
         self.assertEqual(runbook["repository"], {"url": URL + ".git", "commit": COMMIT})
-        self.assertIn("--offline", runbook["setup"][1]["command"])
-        self.assertIn("--ignore-scripts", runbook["setup"][1]["command"])
+        self.assertIn("--no-preserve=mode /opt/repoquarantine/npm-cache", runbook["setup"][1]["command"])
+        self.assertIn("--offline", runbook["setup"][2]["command"])
+        self.assertIn("--ignore-scripts", runbook["setup"][2]["command"])
         self.assertEqual(runbook["checks"][0]["command"], "npm test")
+
+    def test_install_scripts_are_opt_in_and_never_run_during_preparation(self):
+        runbook = generate_runbook(URL, COMMIT, install_scripts=True)
+        validate_runbook(runbook)
+        self.assertNotIn("--ignore-scripts", runbook["setup"][2]["command"])
+        self.assertIn("--offline", runbook["setup"][2]["command"])
+        self.assertEqual(DOCKERFILE.count("npm ci"), DOCKERFILE.count("npm ci --ignore-scripts"))
+        self.assertEqual(
+            DOCKERFILE.count("npm install"),
+            DOCKERFILE.count("npm install --package-lock-only --ignore-scripts"),
+        )
 
     def test_dockerfile_derives_from_base_and_performs_real_ci_cache_fill(self):
         self.assertTrue(DOCKERFILE.startswith(f"FROM {BASE_IMAGE}\n"))

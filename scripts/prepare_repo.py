@@ -254,7 +254,9 @@ def generate_policies(owner, repo):
     return result
 
 
-def generate_runbook(url, commit):
+def generate_runbook(url, commit, install_scripts=False):
+    """Install scripts run only in the sandboxed replay, never during preparation."""
+
     return {
         "schema_version": 1,
         "repository": {"url": url + ".git", "commit": commit},
@@ -265,10 +267,18 @@ def generate_runbook(url, commit):
                 "timeout_seconds": 30,
             },
             {
+                # The image cache stays read-only. npm must be able to write next to
+                # cached metadata when a lockfile omits its "resolved" URLs.
+                "cwd": ".",
+                "command": 'cp -r --no-preserve=mode /opt/repoquarantine/npm-cache "$HOME/npm-cache"',
+                "timeout_seconds": 300,
+            },
+            {
                 "cwd": ".",
                 "command": (
-                    "npm ci --cache /opt/repoquarantine/npm-cache "
-                    "--ignore-scripts --no-audit --no-fund --offline"
+                    'npm ci --cache "$HOME/npm-cache" '
+                    + ("" if install_scripts else "--ignore-scripts ")
+                    + "--no-audit --no-fund --offline"
                 ),
                 "timeout_seconds": 600,
             },
@@ -289,22 +299,26 @@ def generate_next_steps(out, image):
 
 2. Start a Scout sandbox from `{image}` with `{out}/openshell-runtime.yaml`. Give the Scout `{out}/runbook.json`, run it, and retain its result, effective policy, and logs.
 3. Start a fresh Verifier session and sandbox from the same image and policy. Replay the identical runbook bytes and retain the same evidence.
-4. Compute the RunReceipt from both runner results, the runbook hash, prover result, and OpenShell logs. Agent prose is not evidence.
+4. Collect the raw evidence in `RUN_DIR` (`prover-result.txt`, and for each of `scout/` and `verifier/`: `runbook.json`, `runner-result.json`, `effective-policy.yaml` from `openshell policy get NAME --full`, `ocsf.txt` from `openshell logs NAME -n 100000`). Then compute the RunReceipt. Agent prose is not evidence:
+
+   ```sh
+   python3 scripts/build_receipt.py RUN_DIR
+   ```
 
 No service is declared. Add one only after reviewing a specific start command and loopback health check.
 Live OpenShell test: not run.
 """
 
 
-def write_artifacts(staging, url, owner, repo, commit):
+def write_artifacts(staging, url, owner, repo, commit, install_scripts=False):
     (staging / "Dockerfile").write_text(DOCKERFILE, encoding="utf-8")
     for name, content in generate_policies(owner, repo).items():
         (staging / name).write_text(content, encoding="utf-8")
-    runbook = generate_runbook(url, commit)
+    runbook = generate_runbook(url, commit, install_scripts)
     (staging / "runbook.json").write_text(json.dumps(runbook, indent=2) + "\n", encoding="utf-8")
 
 
-def prepare(url, commit, out):
+def prepare(url, commit, out, install_scripts=False):
     owner, repo, commit = parse_repository(url, commit)
     out = Path(out)
     if out.exists() or out.is_symlink():
@@ -317,7 +331,7 @@ def prepare(url, commit, out):
     try:
         with tempfile.TemporaryDirectory(prefix="repoquarantine-checkout-") as checkout:
             lockfile_source = clone_and_inspect(url, commit, Path(checkout) / "source")
-        write_artifacts(staging, url, owner, repo, commit)
+        write_artifacts(staging, url, owner, repo, commit, install_scripts)
         _run(
             [
                 "docker",
@@ -338,7 +352,7 @@ def prepare(url, commit, out):
         # The runbook must be valid before a successful preparation is reported.
         from repoquarantine.runbook import validate_runbook
 
-        validate_runbook(generate_runbook(url, commit))
+        validate_runbook(generate_runbook(url, commit, install_scripts))
         metadata = {
             "schema_version": 1,
             "repository": {"url": url, "owner": owner, "repo": repo, "commit": commit},
@@ -346,6 +360,7 @@ def prepare(url, commit, out):
             "image": image,
             "lockfile_source": lockfile_source,
             "cache_fill_command": "npm ci --ignore-scripts --no-audit --no-fund --cache /opt/repoquarantine/npm-cache",
+            "install_scripts_in_sandbox": install_scripts,
             "live_openshell_test": "not run",
         }
         (staging / "preparation.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
@@ -362,9 +377,17 @@ def main(argv=None):
     parser.add_argument("repository", help="https://github.com/OWNER/REPO")
     parser.add_argument("--commit", required=True, help="exact 40-character commit SHA")
     parser.add_argument("--out", required=True, type=Path, help="new output directory")
+    parser.add_argument(
+        "--install-scripts",
+        action="store_true",
+        help="let npm lifecycle scripts run in the sandboxed Scout and Verifier runs; "
+        "preparation itself never runs them",
+    )
     args = parser.parse_args(argv)
     try:
-        image, lockfile_source = prepare(args.repository, args.commit, args.out)
+        image, lockfile_source = prepare(
+            args.repository, args.commit, args.out, args.install_scripts
+        )
     except (PreparationError, OSError) as exc:
         parser.exit(2, f"repository preparation failed: {exc}\n")
     source_note = "upstream package-lock.json" if lockfile_source == "existing" else "upstream had no package-lock.json"
