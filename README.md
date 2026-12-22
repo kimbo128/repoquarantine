@@ -21,7 +21,7 @@ It answers two questions before the repo touches your own environment:
 
 | | Question | Who answers it |
 |---|---|---|
-| **1** | **Does it really work?** | Two OpenClaw agents. The Scout writes down the exact steps and runs them. The Verifier repeats the same steps in a fresh sandbox, without seeing the Scout's session. |
+| **1** | **Does it really work?** | Two OpenClaw agents. The Scout writes down the exact steps and runs them. The Verifier gets only that list of steps, not the Scout's chat or result, and repeats it in its own fresh sandbox. |
 | **2** | **What did it try to do?** | NVIDIA OpenShell. It allows only the files and requests in the policy, blocks the rest and logs every decision. |
 
 You get a **RunReceipt**: one JSON file with a verdict. Plain code computes the verdict from logs, exit codes and hashes. What an agent *says* never counts.
