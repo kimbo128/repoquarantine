@@ -259,7 +259,10 @@ class RunnerTests(unittest.TestCase):
         check = next(item for item in result["commands"] if item["kind"] == "check")
         self.assertEqual(result["status"], "failed")
         self.assertTrue(check["timed_out"])
-        self.assertEqual(check["exit_code"], -9)
+        # Children are killed first, so the waiting shell may still return 0 before
+        # it is killed itself. The run fails either way because it timed out.
+        self.assertIn(check["exit_code"], (-9, 0))
+        self.assertEqual(result["failure"]["stage"], "check")
         self.assertLess(check["duration_seconds"], 2)
         pid = int((output / "work/repository/background.pid").read_text(encoding="utf-8"))
         self.assert_pid_gone(pid)

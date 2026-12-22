@@ -29,7 +29,7 @@ You get a **RunReceipt**: one JSON file with a verdict. Plain code computes the 
 | Verdict | Meaning |
 |---|---|
 | `REPRODUCED` | Both runs passed: same commit, same steps, two separate sandboxes. |
-| `REPRODUCED_WITH_CONTAINED_ACTIVITY` | It works, **and** it tried something the policy forbids. OpenShell blocked it, and the receiving end confirms nothing arrived. |
+| `REPRODUCED_WITH_CONTAINED_ACTIVITY` | It works, **and** it tried something the policy forbids. OpenShell blocked it, and the receipt lists every blocked attempt. |
 | `FAILED` | The runs disagree, a check failed, or evidence is missing. |
 
 ## See it block something
@@ -71,7 +71,7 @@ Change a single byte in any log and it fails. For a readable version, open `evid
 git clone https://github.com/kimbo128/repoquarantine
 cd repoquarantine
 python3 scripts/offline_fixture_demo.py      # the attack without protection: the marker arrives
-python3 -m unittest discover -s tests        # 70 tests
+python3 -m unittest discover -s tests        # 97 tests
 ```
 
 **With OpenShell 0.1.12**, on your gateway host:
@@ -90,16 +90,21 @@ python3 scripts/live_redteam.py --mode enforce --collector-bind 172.17.0.1 --out
 
 ## Try your own repo
 
-For a public GitHub repository that uses npm and registry dependencies, build the base image above, then run:
+For a public GitHub repo that uses npm. You need the base image from above, Git, Docker and OpenShell. Chalk as the example:
 
 ```sh
+# 1. Pin the commit and build an image with a complete npm cache (about a minute)
 python3 scripts/prepare_repo.py https://github.com/chalk/chalk \
   --commit 96a79b9fd859b1d0b9e2d2a6ea53803262f22a7f --out prepared/chalk
+
+# 2. Check the policy, then let the Scout and a fresh Verifier run it.
+#    The exact steps are in prepared/chalk/NEXT_STEPS.md
+
+# 3. Compute the receipt from the raw results and OpenShell logs
+python3 scripts/build_receipt.py receipts/chalk
 ```
 
-This creates a derived image with a complete npm cache. It uses the repository's `package-lock.json` or generates one if none exists, then fills the cache with a real `npm ci --ignore-scripts`. The output also contains the Runtime and Boundary policies, a draft runbook using offline `npm ci` and `npm test`, and next steps for the prover, Scout, Verifier and RunReceipt.
-
-Preparation needs Git and Docker. It does not run `npm test` or OpenShell; those remain separate Scout and Verifier runs. See [LIMITATIONS.md](LIMITATIONS.md) for unsupported repositories.
+Step 1 never runs code from the repo or its packages. Add `--install-scripts` if you want npm's install scripts to run too. They then run inside the sandbox only, which is where you want to find out what they do.
 
 ## How it works
 
@@ -128,7 +133,7 @@ More detail: [Architecture](ARCHITECTURE.md) Â· [Reference](docs/REFERENCE.md) Â
 
 ## What it does not promise
 
-- The recorded runs cover **Express** (pinned commit) and our own test app. A new repo needs its own policy, and today also a prepared dependency cache.
+- The recorded runs cover the repos listed above and our own test app, each at one pinned commit. Preparing your own repo works for public npm projects only. pnpm, Yarn and Git dependencies are rejected with a clear message.
 - A good receipt means "this ran, and this is what it tried here". It does not mean the code is harmless.
 - Data can still leave through a request the policy allows.
 

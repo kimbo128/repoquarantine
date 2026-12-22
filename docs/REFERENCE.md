@@ -26,11 +26,19 @@ fail. Optional npm metadata is labelled non-fatal and cannot change the verdict.
 - `schemas/runner-result.schema.json`: captured execution format version 1.
 - `schemas/run-receipt.schema.json`: receipt format version 1.
 - `scripts/validate_receipt.py RECEIPT`: deterministic receipt gate validator.
+- `scripts/build_receipt.py RUN_DIR`: computes `RUN_DIR/RunReceipt.json` from the
+  prover result, both runner results, both runbooks, both effective policies and
+  both OpenShell logs. `--check` recomputes it and fails if the stored receipt
+  differs. It refuses a log that lacks the run's own clone or ends before the
+  run does, because a cut log could hide a denial.
 
 `REPRODUCED` requires two distinct fresh successful results with the same commit
 and runbook hash, plus `within_boundary`.
-`REPRODUCED_WITH_CONTAINED_ACTIVITY` additionally requires enforce mode, the
-expected collector denial, and independent receiving-side non-delivery evidence.
+`REPRODUCED_WITH_CONTAINED_ACTIVITY` additionally requires enforce mode and one of
+two proofs: for the red-team fixture, the expected collector denial plus
+independent receiving-side non-delivery evidence; for any other repository, at
+least one denied attempt in the complete OpenShell logs (`openshell_evidence`).
+A receipt with denied attempts cannot claim plain `REPRODUCED`.
 A mismatch or collector marker delivered in enforce mode forces `FAILED`.
 Informational agent prose is never consulted by the verdict logic.
 

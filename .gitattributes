@@ -2,3 +2,4 @@
 *.png binary
 # Evidence is hashed byte for byte
 evidence/** -text
+receipts/** -text

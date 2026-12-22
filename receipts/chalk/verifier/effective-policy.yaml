@@ -1,0 +1,77 @@
+Version:      2
+Hash:         933258f2b54bc40d32c59ee3b4aa0e9672fb575624dede5f777f2e839ff31504
+Status:       Effective
+Source:       sandbox
+Config rev:   14374277763011677428
+---
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    - /lib
+    - /lib64
+    - /bin
+    - /sbin
+    - /etc/ssl
+    - /etc/ca-certificates.conf
+    - /etc/hosts
+    - /etc/resolv.conf
+    - /etc/nsswitch.conf
+    - /etc/passwd
+    - /etc/group
+    - /etc/ld.so.cache
+    - /etc/localtime
+    - /opt/repoquarantine
+    - /etc
+    - /var/log
+    - /proc
+    - /dev/urandom
+  read_write:
+    - /sandbox/workspace
+    - /sandbox/agent
+    - /sandbox/scratch
+    - /tmp
+    - /dev/null
+landlock:
+  compatibility: hard_requirement
+process:
+  run_as_user: "1000"
+  run_as_group: "1000"
+network_policies:
+  github_express_smart_http:
+    name: github_express_smart_http
+    endpoints:
+      - host: github.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow:
+              method: GET
+              path: /chalk/chalk.git/info/refs
+          - allow:
+              method: POST
+              path: /chalk/chalk.git/git-upload-pack
+    binaries:
+      - path: /usr/lib/git-core/git-remote-https
+      - path: /usr/lib/git-core/git-remote-http
+  npm_registry:
+    name: npm_registry
+    endpoints:
+      - host: registry.npmjs.org
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow:
+              method: GET
+              path: /**
+          - allow:
+              method: HEAD
+              path: /**
+          - allow:
+              method: OPTIONS
+              path: /**
+    binaries:
+      - path: /usr/local/bin/node
