@@ -53,7 +53,7 @@ Four well-known projects, each at a pinned commit, each run by a Scout and a fre
 | [nodemailer](receipts/nodemailer) | `npm ci` **with install scripts**, its offline test suites | `nodejs.org`, plus a made-up host from its own tests | `REPRODUCED_WITH_`<br>`CONTAINED_ACTIVITY` |
 | [superagent](receipts/superagent) | `npm ci` with install scripts, `npm test` | nothing | `FAILED` |
 
-- **nodemailer** is not malicious. A dependency (`dtrace-provider`) wants to compile itself during `npm ci` and asks nodejs.org for the Node headers. You would not have seen it. The receipt lists it.
+- **nodemailer** is not malicious. A dependency (`dtrace-provider`) wants to compile itself during `npm ci` and asks nodejs.org for the Node headers. You would not have seen it. The receipt lists it. The run shown in our demo video is stored too: [receipts/nodemailer-live](receipts/nodemailer-live), same steps, same blocked hosts, same verdict.
 - **The second agent earned its place.** In our [first nodemailer attempt](receipts/nodemailer-disagreement) the Scout passed and the Verifier failed on the very same steps, so the verdict was `FAILED`. The stored output is cut before the failing test, so we cannot name it for certain. In repeated runs under load only `xoauth2`, a suite with a tight time limit, failed, so we took it out of the runbook and started over with two fresh sandboxes. One agent alone would have reported "it works".
 - **superagent** fails because GNU `make` cannot start commands inside the sandbox ([details](OPENSHELL_FEEDBACK.md#gnu-make-cannot-start-a-single-command-in-the-sandbox)). We did not work around it. A receipt has to be able to say no.
 
